@@ -251,3 +251,5 @@ exclude (
 
 // Carry fix for https://redhat.atlassian.net/browse/OCPBUGS-62118: TLS cert rotation failing without ca_file
 replace github.com/prometheus/common => github.com/machine424/prometheus-common v0.0.0-20260519225059-5f1443506b11
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
