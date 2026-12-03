@@ -218,3 +218,5 @@ exclude (
 )
 
 replace google.golang.org/grpc => github.com/openshift-sustaining/grpc-go v1.67.3-sec.1
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.11-sec.1
