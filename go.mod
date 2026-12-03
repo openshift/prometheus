@@ -255,3 +255,5 @@ replace github.com/fsnotify/fsnotify v1.8.0 => github.com/fsnotify/fsnotify v1.7
 
 // Carry fix for https://redhat.atlassian.net/browse/OCPBUGS-62118: TLS cert rotation failing without ca_file
 replace github.com/prometheus/common => github.com/machine424/prometheus-common v0.0.0-20260519225044-f64bfd649200
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
