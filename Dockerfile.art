@@ -16,10 +16,11 @@ ARG GIT_VERSION=
 ARG GIT_REVISION=unknown
 ARG GIT_BRANCH=
 
-ENV GOFLAGS='-mod=vendor -tags=builtinassets,netgo,stringlabels'
+ENV GOFLAGS='-mod=vendor -tags=builtinassets,netgo,stringlabels,no_openssl'
 ENV GOTOOLCHAIN=local
 ENV CGO_ENABLED=1
 ENV GOEXPERIMENT=strictfipsruntime
+ENV GOFIPS140=certified
 ENV GONOSUMCHECK=*
 ENV GONOSUMDB=*
 ENV GOWORK=auto
