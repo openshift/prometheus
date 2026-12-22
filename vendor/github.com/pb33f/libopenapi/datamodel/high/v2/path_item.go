@@ -8,11 +8,11 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/high"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	lowV2 "github.com/pb33f/libopenapi/datamodel/low/v2"
 	"github.com/pb33f/libopenapi/orderedmap"
-	"go.yaml.in/yaml/v4"
 )
 
 // PathItem represents a high-level Swagger / OpenAPI 2 PathItem object backed by a low-level one.
@@ -39,6 +39,7 @@ type PathItem struct {
 func NewPathItem(pathItem *lowV2.PathItem) *PathItem {
 	p := new(PathItem)
 	p.low = pathItem
+	p.Ref = pathItem.Ref.Value
 	p.Extensions = high.ExtractExtensions(pathItem.Extensions)
 	if !pathItem.Parameters.IsEmpty() {
 		var params []*Parameter

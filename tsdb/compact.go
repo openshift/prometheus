@@ -483,7 +483,7 @@ func splitByRange(ds []dirMeta, tr int64) [][]dirMeta {
 		} else {
 			t0 = tr * ((m.MinTime - tr + 1) / tr)
 		}
-		// Skip blocks that don't fall into the range. This can happen via mis-alignment or
+		// Skip blocks that don't fall into the range. This can happen via misalignment or
 		// by being a multiple of the intended range.
 		if m.MaxTime > t0+tr {
 			i++
@@ -884,7 +884,7 @@ func AllSortedPostings(ctx context.Context, reader IndexReader) index.Postings {
 	if err != nil {
 		return index.ErrPostings(err)
 	}
-	return reader.SortedPostings(all)
+	return reader.SortedPostings(ctx, all)
 }
 
 type DefaultBlockPopulator struct{}

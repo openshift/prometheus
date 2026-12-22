@@ -6016,6 +6016,72 @@ metric: <
 	}
 }
 
+func TestProtobufParseZeroFloatHistogram(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		histogram string
+		count     float64
+		zeroCount float64
+	}{
+		{
+			name: "zero counts with a retained bucket layout",
+			histogram: `
+    sample_count_float: 0
+    sample_sum: 0
+    schema: 3
+    zero_threshold: 0.001
+    zero_count_float: 0
+    positive_span: <
+      offset: -2
+      length: 5
+    >
+    positive_count: 0
+    positive_count: 0
+    positive_count: 0
+    positive_count: 0
+    positive_count: 0`,
+		},
+		{
+			// Without buckets or a zero threshold, only zero_count_float marks
+			// the histogram as native, as zero_count does for an integer one.
+			name: "observations only in a zero bucket with no threshold",
+			histogram: `
+    sample_count_float: 3
+    sample_sum: 0
+    schema: 3
+    zero_threshold: 0
+    zero_count_float: 3`,
+			count:     3,
+			zeroCount: 3,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := metricFamiliesToProtobuf(t, []string{`
+name: "test_float_histogram"
+help: "Test float histogram."
+type: HISTOGRAM
+metric: <
+  histogram: <` + tc.histogram + `
+  >
+>
+	`})
+
+			p := NewProtobufParser(buf.Bytes(), false, false, false, false, labels.NewSymbolTable())
+			for _, expected := range []Entry{EntryHelp, EntryType, EntryHistogram} {
+				entry, err := p.Next()
+				require.NoError(t, err)
+				require.Equal(t, expected, entry)
+			}
+
+			_, _, h, fh := p.Histogram()
+			require.Nil(t, h)
+			require.NotNil(t, fh)
+			require.Equal(t, tc.count, fh.Count)
+			require.Equal(t, tc.zeroCount, fh.ZeroCount)
+		})
+	}
+}
+
 // TestProtobufParseMixedNativeAndClassicHistograms tests a metric family that
 // contains both a native histogram (with classic buckets) and a classic-only
 // histogram as separate series. With parseClassicHistograms=true and

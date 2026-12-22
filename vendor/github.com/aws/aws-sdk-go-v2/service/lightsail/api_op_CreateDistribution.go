@@ -77,12 +77,57 @@ type CreateDistributionInput struct {
 	// [GetCertificates]: https://docs.aws.amazon.com/lightsail/2016-11-28/api-reference/API_GetCertificates.html
 	CertificateName *string
 
+	// An array of objects that describe the custom error responses for the
+	// distribution. With a custom error response, you can specify the page to return
+	// when the origin responds with a given HTTP error code. You can also specify the
+	// HTTP status code to send to the viewer.
+	CustomErrorResponses []types.DistributionCustomErrorResponse
+
+	// The object (for example, index.html ) that the distribution returns when a
+	// viewer requests the root URL of the distribution ( / ) instead of a specific
+	// object. The object that you specify must be available from the origin.
+	DefaultRootObject *string
+
+	// Specifies whether to enable private origin access for the distribution. With
+	// private origin access, the distribution can serve objects that aren't publicly
+	// accessible from a Lightsail bucket.
+	//
+	// Lightsail grants the distribution permission to read the bucket's objects.
+	// Enabling private origin access doesn't change the bucket's access settings, and
+	// you can still retrieve publicly accessible objects directly from the bucket's
+	// endpoint.
+	//
+	// You can enable private origin access only when the distribution's origin is a
+	// Lightsail bucket. If the origin is another resource type, the request fails.
+	EnablePrivateOriginAccess *bool
+
+	// Specifies whether to enable Web Application Firewall (WAF) for the
+	// distribution. WAF inspects viewer requests and blocks requests that match the
+	// WAF rule groups that you enable.
+	//
+	// When you enable WAF without specifying the wafRules parameter, the distribution
+	// has no WAF rule groups enabled and doesn't block any requests.
+	//
+	// WAF is available only for distributions that use the medium_1_0 or large_1_0
+	// bundle.
+	EnableWaf *bool
+
 	// The IP address type for the distribution.
 	//
 	// The possible values are ipv4 for IPv4 only, and dualstack for IPv4 and IPv6.
 	//
 	// The default value is dualstack .
 	IpAddressType types.IpAddressType
+
+	// The Lightsail subdomain to create and associate with the distribution (for
+	// example, mysite , for the web address mysite.amazonlightsail.com ).
+	//
+	// After the distribution is deployed, Lightsail creates the subdomain and
+	// associates it with the distribution. If Lightsail can't create or associate the
+	// subdomain, it still creates the distribution, but the CreateDistribution
+	// operation fails and the state of the distribution's subdomain is Error . To
+	// check the status, use the subdomain parameter of the distribution.
+	SubdomainName *string
 
 	// The tag keys and optional values to add to the distribution during create.
 	//
@@ -91,6 +136,25 @@ type CreateDistributionInput struct {
 
 	// The minimum TLS protocol version for the SSL/TLS certificate.
 	ViewerMinimumTlsProtocolVersion types.ViewerMinimumTlsProtocolVersionEnum
+
+	// An array of objects that describe the WAF rule groups to enable for the
+	// distribution.
+	//
+	// The WAF rule groups that you can specify depend on the bundle of the
+	// distribution:
+	//
+	//   - medium_1_0 – Supports the AWSManagedRulesCommonRuleSet ,
+	//   AWSManagedRulesKnownBadInputsRuleSet , and AWSManagedRulesAnonymousIpList rule
+	//   groups.
+	//
+	//   - large_1_0 – Supports the rule groups for medium_1_0 , plus
+	//   AWSManagedRulesAdminProtectionRuleSet , AWSManagedRulesSQLiRuleSet ,
+	//   AWSManagedRulesLinuxRuleSet , AWSManagedRulesUnixRuleSet ,
+	//   AWSManagedRulesWindowsRuleSet , AWSManagedRulesPHPRuleSet ,
+	//   AWSManagedRulesWordPressRuleSet , AWSManagedRulesAmazonIpReputationList ,
+	//   AWSManagedRulesATPRuleSet , AWSManagedRulesACFPRuleSet , and
+	//   AWSManagedRulesBotControlRuleSet rule groups.
+	WafRules []types.WafRule
 
 	noSmithyDocumentSerde
 }
@@ -110,17 +174,31 @@ func (v *CreateDistributionInput) SerializeMembers(s smithy.ShapeSerializer) {
 		v.CacheBehaviorSettings.SerializeMembers(s)
 		s.CloseStruct()
 	}
-	serializeCacheBehaviorList(s, schemas.CreateDistributionRequest_cacheBehaviors, v.CacheBehaviors)
+	if v.CacheBehaviors != nil {
+		serializeCacheBehaviorList(s, schemas.CreateDistributionRequest_cacheBehaviors, v.CacheBehaviors)
+	}
 	if v.CertificateName != nil {
 		s.WriteString(schemas.CreateDistributionRequest_certificateName, *v.CertificateName)
+	}
+	if v.CustomErrorResponses != nil {
+		serializeDistributionCustomErrorResponseList(s, schemas.CreateDistributionRequest_customErrorResponses, v.CustomErrorResponses)
 	}
 	if v.DefaultCacheBehavior != nil {
 		s.WriteStruct(schemas.CreateDistributionRequest_defaultCacheBehavior)
 		v.DefaultCacheBehavior.SerializeMembers(s)
 		s.CloseStruct()
 	}
+	if v.DefaultRootObject != nil {
+		s.WriteString(schemas.CreateDistributionRequest_defaultRootObject, *v.DefaultRootObject)
+	}
 	if v.DistributionName != nil {
 		s.WriteString(schemas.CreateDistributionRequest_distributionName, *v.DistributionName)
+	}
+	if v.EnablePrivateOriginAccess != nil {
+		s.WriteBool(schemas.CreateDistributionRequest_enablePrivateOriginAccess, *v.EnablePrivateOriginAccess)
+	}
+	if v.EnableWaf != nil {
+		s.WriteBool(schemas.CreateDistributionRequest_enableWaf, *v.EnableWaf)
 	}
 	if v.IpAddressType != "" {
 		s.WriteString(schemas.CreateDistributionRequest_ipAddressType, string(v.IpAddressType))
@@ -130,9 +208,17 @@ func (v *CreateDistributionInput) SerializeMembers(s smithy.ShapeSerializer) {
 		v.Origin.SerializeMembers(s)
 		s.CloseStruct()
 	}
-	serializeTagList(s, schemas.CreateDistributionRequest_tags, v.Tags)
+	if v.SubdomainName != nil {
+		s.WriteString(schemas.CreateDistributionRequest_subdomainName, *v.SubdomainName)
+	}
+	if v.Tags != nil {
+		serializeTagList(s, schemas.CreateDistributionRequest_tags, v.Tags)
+	}
 	if v.ViewerMinimumTlsProtocolVersion != "" {
 		s.WriteString(schemas.CreateDistributionRequest_viewerMinimumTlsProtocolVersion, string(v.ViewerMinimumTlsProtocolVersion))
+	}
+	if v.WafRules != nil {
+		serializeWafRuleList(s, schemas.CreateDistributionRequest_wafRules, v.WafRules)
 	}
 }
 

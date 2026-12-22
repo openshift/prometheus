@@ -50,6 +50,13 @@ var AttachStaticIp = smithy.NewSchema(smithy.ShapeID{
 	URI:  "/ls/api/2016-11-28/AttachStaticIp",
 	Code: 200})
 
+var CheckSubdomainAvailability = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CheckSubdomainAvailability",
+}, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
+	URI:  "/ls/api/2016-11-28/CheckSubdomainAvailability",
+	Code: 200})
+
 var CloseInstancePublicPorts = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "CloseInstancePublicPorts",
@@ -232,6 +239,13 @@ var CreateRelationalDatabaseSnapshot = smithy.NewSchema(smithy.ShapeID{
 	URI:  "/ls/api/2016-11-28/CreateRelationalDatabaseSnapshot",
 	Code: 200})
 
+var CreateSubdomain = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CreateSubdomain",
+}, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
+	URI:  "/ls/api/2016-11-28/CreateSubdomain",
+	Code: 200})
+
 var DeleteAlarm = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "DeleteAlarm",
@@ -377,6 +391,13 @@ var DeleteRelationalDatabaseSnapshot = smithy.NewSchema(smithy.ShapeID{
 	Name:      "DeleteRelationalDatabaseSnapshot",
 }, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
 	URI:  "/ls/api/2016-11-28/DeleteRelationalDatabaseSnapshot",
+	Code: 200})
+
+var DeleteSubdomain = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "DeleteSubdomain",
+}, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
+	URI:  "/ls/api/2016-11-28/DeleteSubdomain",
 	Code: 200})
 
 var DetachCertificateFromDistribution = smithy.NewSchema(smithy.ShapeID{
@@ -897,6 +918,13 @@ var GetStaticIps = smithy.NewSchema(smithy.ShapeID{
 	URI:  "/ls/api/2016-11-28/GetStaticIps",
 	Code: 200})
 
+var GetSubdomains = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "GetSubdomains",
+}, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
+	URI:  "/ls/api/2016-11-28/GetSubdomains",
+	Code: 200})
+
 var ImportKeyPair = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "ImportKeyPair",
@@ -1142,6 +1170,13 @@ var UpdateRelationalDatabaseParameters = smithy.NewSchema(smithy.ShapeID{
 	URI:  "/ls/api/2016-11-28/UpdateRelationalDatabaseParameters",
 	Code: 200})
 
+var UpdateSubdomainAssociation = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "UpdateSubdomainAssociation",
+}, smithy.ShapeTypeOperation, 0, &smithytraits.HTTP{Method: "POST",
+	URI:  "/ls/api/2016-11-28/UpdateSubdomainAssociation",
+	Code: 200})
+
 var _Lightsail_20161128 = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "Lightsail_20161128",
@@ -1152,7 +1187,8 @@ var Lightsail_20161128 = smithy.NewServiceSchema(_Lightsail_20161128, "2016-11-2
 var AccessDeniedException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "AccessDeniedException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 403})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 403})
 var AccessDeniedException_code *smithy.Schema
 
 var AccessDeniedException_docs *smithy.Schema
@@ -1248,7 +1284,8 @@ var AccountLevelBpaSyncStatus_Defaulted *smithy.Schema
 var AccountSetupInProgressException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "AccountSetupInProgressException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 428})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 428})
 var AccountSetupInProgressException_code *smithy.Schema
 
 var AccountSetupInProgressException_docs *smithy.Schema
@@ -2561,6 +2598,24 @@ var _DistributionBundleList = smithy.NewSchema(smithy.ShapeID{
 }, smithy.ShapeTypeList, 1)
 var _DistributionBundleList_member *smithy.Schema
 
+var DistributionCustomErrorResponse = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "DistributionCustomErrorResponse",
+}, smithy.ShapeTypeStructure, 4)
+var DistributionCustomErrorResponse_errorCode *smithy.Schema
+
+var DistributionCustomErrorResponse_responseCode *smithy.Schema
+
+var DistributionCustomErrorResponse_responsePagePath *smithy.Schema
+
+var DistributionCustomErrorResponse_errorCachingMinTTL *smithy.Schema
+
+var _DistributionCustomErrorResponseList = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "DistributionCustomErrorResponseList",
+}, smithy.ShapeTypeList, 1)
+var _DistributionCustomErrorResponseList_member *smithy.Schema
+
 var _DistributionList = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "DistributionList",
@@ -2570,7 +2625,7 @@ var _DistributionList_member *smithy.Schema
 var DistributionMetricName = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "DistributionMetricName",
-}, smithy.ShapeTypeEnum, 6)
+}, smithy.ShapeTypeEnum, 8)
 var DistributionMetricName_Requests *smithy.Schema
 
 var DistributionMetricName_BytesDownloaded *smithy.Schema
@@ -2582,6 +2637,10 @@ var DistributionMetricName_TotalErrorRate *smithy.Schema
 var DistributionMetricName_Http4xxErrorRate *smithy.Schema
 
 var DistributionMetricName_Http5xxErrorRate *smithy.Schema
+
+var DistributionMetricName_WafAllowedRequests *smithy.Schema
+
+var DistributionMetricName_WafBlockedRequests *smithy.Schema
 
 var DnsRecordCreationState = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -2943,7 +3002,7 @@ var InputOrigin_ipAddressType *smithy.Schema
 var Instance = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "Instance",
-}, smithy.ShapeTypeStructure, 22)
+}, smithy.ShapeTypeStructure, 24)
 var Instance_name *smithy.Schema
 
 var Instance_arn *smithy.Schema
@@ -2988,6 +3047,10 @@ var Instance_sshKeyName *smithy.Schema
 
 var Instance_metadataOptions *smithy.Schema
 
+var Instance_instanceStatus *smithy.Schema
+
+var Instance_systemStatus *smithy.Schema
+
 var InstanceAccessDetails = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "InstanceAccessDetails",
@@ -3021,6 +3084,12 @@ var InstanceAccessProtocol = smithy.NewSchema(smithy.ShapeID{
 var InstanceAccessProtocol_ssh *smithy.Schema
 
 var InstanceAccessProtocol_rdp *smithy.Schema
+
+var InstanceAttributeUpdates = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceAttributeUpdates",
+}, smithy.ShapeTypeStructure, 1)
+var InstanceAttributeUpdates_bundleId *smithy.Schema
 
 var InstanceEntry = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -3094,6 +3163,62 @@ var InstanceHealthState_Draining *smithy.Schema
 
 var InstanceHealthState_Unavailable *smithy.Schema
 
+var InstanceHealthStatus = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatus",
+}, smithy.ShapeTypeStructure, 2)
+var InstanceHealthStatus_status *smithy.Schema
+
+var InstanceHealthStatus_details *smithy.Schema
+
+var InstanceHealthStatusDetail = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatusDetail",
+}, smithy.ShapeTypeStructure, 3)
+var InstanceHealthStatusDetail_name *smithy.Schema
+
+var InstanceHealthStatusDetail_status *smithy.Schema
+
+var InstanceHealthStatusDetail_impairedSince *smithy.Schema
+
+var _InstanceHealthStatusDetailList = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatusDetailList",
+}, smithy.ShapeTypeList, 1)
+var _InstanceHealthStatusDetailList_member *smithy.Schema
+
+var InstanceHealthStatusDetailName = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatusDetailName",
+}, smithy.ShapeTypeEnum, 1)
+var InstanceHealthStatusDetailName_REACHABILITY *smithy.Schema
+
+var InstanceHealthStatusDetailValue = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatusDetailValue",
+}, smithy.ShapeTypeEnum, 4)
+var InstanceHealthStatusDetailValue_PASSED *smithy.Schema
+
+var InstanceHealthStatusDetailValue_FAILED *smithy.Schema
+
+var InstanceHealthStatusDetailValue_INSUFFICIENT_DATA *smithy.Schema
+
+var InstanceHealthStatusDetailValue_INITIALIZING *smithy.Schema
+
+var InstanceHealthStatusValue = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "InstanceHealthStatusValue",
+}, smithy.ShapeTypeEnum, 5)
+var InstanceHealthStatusValue_OK *smithy.Schema
+
+var InstanceHealthStatusValue_IMPAIRED *smithy.Schema
+
+var InstanceHealthStatusValue_INITIALIZING *smithy.Schema
+
+var InstanceHealthStatusValue_INSUFFICIENT_DATA *smithy.Schema
+
+var InstanceHealthStatusValue_NOT_APPLICABLE *smithy.Schema
+
 var InstanceHealthSummary = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "InstanceHealthSummary",
@@ -3141,7 +3266,7 @@ var InstanceMetadataState_applied *smithy.Schema
 var InstanceMetricName = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "InstanceMetricName",
-}, smithy.ShapeTypeEnum, 9)
+}, smithy.ShapeTypeEnum, 16)
 var InstanceMetricName_CPUUtilization *smithy.Schema
 
 var InstanceMetricName_NetworkIn *smithy.Schema
@@ -3159,6 +3284,20 @@ var InstanceMetricName_BurstCapacityTime *smithy.Schema
 var InstanceMetricName_BurstCapacityPercentage *smithy.Schema
 
 var InstanceMetricName_MetadataNoToken *smithy.Schema
+
+var InstanceMetricName_DiskReadOps *smithy.Schema
+
+var InstanceMetricName_DiskWriteOps *smithy.Schema
+
+var InstanceMetricName_DiskReadBytes *smithy.Schema
+
+var InstanceMetricName_DiskWriteBytes *smithy.Schema
+
+var InstanceMetricName_DiskTotalReadTime *smithy.Schema
+
+var InstanceMetricName_DiskTotalWriteTime *smithy.Schema
+
+var InstanceMetricName_DiskQueueLength *smithy.Schema
 
 var InstanceNetworking = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -3319,7 +3458,8 @@ var _InUseResourceCount = smithy.NewSchema(smithy.ShapeID{
 var InvalidInputException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "InvalidInputException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 400})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 400})
 var InvalidInputException_code *smithy.Schema
 
 var InvalidInputException_docs *smithy.Schema
@@ -3398,7 +3538,7 @@ var _KeyPairList_member *smithy.Schema
 var LightsailDistribution = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "LightsailDistribution",
-}, smithy.ShapeTypeStructure, 21)
+}, smithy.ShapeTypeStructure, 25)
 var LightsailDistribution_name *smithy.Schema
 
 var LightsailDistribution_arn *smithy.Schema
@@ -3440,6 +3580,38 @@ var LightsailDistribution_ipAddressType *smithy.Schema
 var LightsailDistribution_tags *smithy.Schema
 
 var LightsailDistribution_viewerMinimumTlsProtocolVersion *smithy.Schema
+
+var LightsailDistribution_defaultRootObject *smithy.Schema
+
+var LightsailDistribution_customErrorResponses *smithy.Schema
+
+var LightsailDistribution_waf *smithy.Schema
+
+var LightsailDistribution_subdomain *smithy.Schema
+
+var LightsailDistributionSubdomain = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "LightsailDistributionSubdomain",
+}, smithy.ShapeTypeStructure, 4)
+var LightsailDistributionSubdomain_name *smithy.Schema
+
+var LightsailDistributionSubdomain_state *smithy.Schema
+
+var LightsailDistributionSubdomain_errorCode *smithy.Schema
+
+var LightsailDistributionSubdomain_errorDetails *smithy.Schema
+
+var LightsailDistributionSubdomainStateEnum = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "LightsailDistributionSubdomainStateEnum",
+}, smithy.ShapeTypeEnum, 4)
+var LightsailDistributionSubdomainStateEnum_CREATING *smithy.Schema
+
+var LightsailDistributionSubdomainStateEnum_ATTACHING *smithy.Schema
+
+var LightsailDistributionSubdomainStateEnum_ATTACHED *smithy.Schema
+
+var LightsailDistributionSubdomainStateEnum_ERROR *smithy.Schema
 
 var LoadBalancer = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -3843,7 +4015,7 @@ var _MetricDatapointList_member *smithy.Schema
 var MetricName = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "MetricName",
-}, smithy.ShapeTypeEnum, 27)
+}, smithy.ShapeTypeEnum, 34)
 var MetricName_CPUUtilization *smithy.Schema
 
 var MetricName_NetworkIn *smithy.Schema
@@ -3897,6 +4069,20 @@ var MetricName_SwapUsage *smithy.Schema
 var MetricName_BurstCapacityTime *smithy.Schema
 
 var MetricName_BurstCapacityPercentage *smithy.Schema
+
+var MetricName_DiskReadOps *smithy.Schema
+
+var MetricName_DiskWriteOps *smithy.Schema
+
+var MetricName_DiskReadBytes *smithy.Schema
+
+var MetricName_DiskWriteBytes *smithy.Schema
+
+var MetricName_DiskTotalReadTime *smithy.Schema
+
+var MetricName_DiskTotalWriteTime *smithy.Schema
+
+var MetricName_DiskQueueLength *smithy.Schema
 
 var _MetricPeriod = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -4039,7 +4225,8 @@ var _NonEmptyString = smithy.NewSchema(smithy.ShapeID{
 var NotFoundException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "NotFoundException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 404})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 404})
 var NotFoundException_code *smithy.Schema
 
 var NotFoundException_docs *smithy.Schema
@@ -4085,7 +4272,8 @@ var Operation_errorDetails *smithy.Schema
 var OperationFailureException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "OperationFailureException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 400})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 400})
 var OperationFailureException_code *smithy.Schema
 
 var OperationFailureException_docs *smithy.Schema
@@ -4117,7 +4305,7 @@ var OperationStatus_Succeeded *smithy.Schema
 var OperationType = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "OperationType",
-}, smithy.ShapeTypeEnum, 84)
+}, smithy.ShapeTypeEnum, 87)
 var OperationType_DeleteKnownHostKeys *smithy.Schema
 
 var OperationType_DeleteInstance *smithy.Schema
@@ -4286,10 +4474,16 @@ var OperationType_SetupInstanceHttps *smithy.Schema
 
 var OperationType_GetProfile *smithy.Schema
 
+var OperationType_CreateSubdomain *smithy.Schema
+
+var OperationType_UpdateSubdomainAssociation *smithy.Schema
+
+var OperationType_DeleteSubdomain *smithy.Schema
+
 var Origin = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "Origin",
-}, smithy.ShapeTypeStructure, 6)
+}, smithy.ShapeTypeStructure, 7)
 var Origin_name *smithy.Schema
 
 var Origin_resourceType *smithy.Schema
@@ -4301,6 +4495,8 @@ var Origin_protocolPolicy *smithy.Schema
 var Origin_responseTimeout *smithy.Schema
 
 var Origin_ipAddressType *smithy.Schema
+
+var Origin_isPrivateOriginAccessEnabled *smithy.Schema
 
 var OriginIpAddressTypeEnum = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -4588,7 +4784,8 @@ var RegionName_SA_EAST_1 *smithy.Schema
 var RegionSetupInProgressException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "RegionSetupInProgressException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 428})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 428})
 var RegionSetupInProgressException_code *smithy.Schema
 
 var RegionSetupInProgressException_docs *smithy.Schema
@@ -4962,7 +5159,7 @@ var _ResourcesBudgetEstimate_member *smithy.Schema
 var ResourceType = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "ResourceType",
-}, smithy.ShapeTypeEnum, 20)
+}, smithy.ShapeTypeEnum, 21)
 var ResourceType_ContainerService *smithy.Schema
 
 var ResourceType_Instance *smithy.Schema
@@ -5003,10 +5200,17 @@ var ResourceType_Certificate *smithy.Schema
 
 var ResourceType_Bucket *smithy.Schema
 
+var ResourceType_Subdomain *smithy.Schema
+
 var _RevocationReason = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "RevocationReason",
 }, smithy.ShapeTypeString, 0)
+
+var _SensitiveBase64 = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "SensitiveBase64",
+}, smithy.ShapeTypeString, 0, &smithytraits.Sensitive{})
 
 var _SensitiveNonEmptyString = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -5026,7 +5230,8 @@ var _SerialNumber = smithy.NewSchema(smithy.ShapeID{
 var ServiceException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "ServiceException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 500})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "server"},
+	&smithytraits.HTTPError{Code: 500})
 var ServiceException_code *smithy.Schema
 
 var ServiceException_docs *smithy.Schema
@@ -5229,6 +5434,80 @@ var _StringMax256 = smithy.NewSchema(smithy.ShapeID{
 	Name:      "StringMax256",
 }, smithy.ShapeTypeString, 0)
 
+var Subdomain = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "Subdomain",
+}, smithy.ShapeTypeStructure, 12)
+var Subdomain_subdomainName *smithy.Schema
+
+var Subdomain_arn *smithy.Schema
+
+var Subdomain_fqdn *smithy.Schema
+
+var Subdomain_depth *smithy.Schema
+
+var Subdomain_state *smithy.Schema
+
+var Subdomain_attachedResource *smithy.Schema
+
+var Subdomain_attachingResource *smithy.Schema
+
+var Subdomain_location *smithy.Schema
+
+var Subdomain_createdAt *smithy.Schema
+
+var Subdomain_parentFqdn *smithy.Schema
+
+var Subdomain_children *smithy.Schema
+
+var Subdomain_tags *smithy.Schema
+
+var SubdomainAssociationAction = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "SubdomainAssociationAction",
+}, smithy.ShapeTypeEnum, 3)
+var SubdomainAssociationAction_ASSOCIATE *smithy.Schema
+
+var SubdomainAssociationAction_DISASSOCIATE *smithy.Schema
+
+var SubdomainAssociationAction_TRANSFER *smithy.Schema
+
+var SubdomainAttachableResource = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "SubdomainAttachableResource",
+}, smithy.ShapeTypeStructure, 3)
+var SubdomainAttachableResource_arn *smithy.Schema
+
+var SubdomainAttachableResource_name *smithy.Schema
+
+var SubdomainAttachableResource_attachedAt *smithy.Schema
+
+var _SubdomainList = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "SubdomainList",
+}, smithy.ShapeTypeList, 1)
+var _SubdomainList_member *smithy.Schema
+
+var SubdomainState = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "SubdomainState",
+}, smithy.ShapeTypeEnum, 8)
+var SubdomainState_CREATING *smithy.Schema
+
+var SubdomainState_CREATE_FAILED *smithy.Schema
+
+var SubdomainState_UNATTACHED *smithy.Schema
+
+var SubdomainState_ATTACHING *smithy.Schema
+
+var SubdomainState_ATTACHED *smithy.Schema
+
+var SubdomainState_DETACHING *smithy.Schema
+
+var SubdomainState_TRANSFERRING *smithy.Schema
+
+var SubdomainState_IMPLICIT *smithy.Schema
+
 var _SubjectAlternativeNameList = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "SubjectAlternativeNameList",
@@ -5310,7 +5589,8 @@ var TreatMissingData_Missing *smithy.Schema
 var UnauthenticatedException = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "UnauthenticatedException",
-}, smithy.ShapeTypeStructure, 4, &smithytraits.HTTPError{Code: 401})
+}, smithy.ShapeTypeStructure, 4, &smithytraits.Error{Type: "client"},
+	&smithytraits.HTTPError{Code: 401})
 var UnauthenticatedException_code *smithy.Schema
 
 var UnauthenticatedException_docs *smithy.Schema
@@ -5330,6 +5610,94 @@ var ViewerMinimumTlsProtocolVersionEnum_TLSv12_2018 *smithy.Schema
 var ViewerMinimumTlsProtocolVersionEnum_TLSv12_2019 *smithy.Schema
 
 var ViewerMinimumTlsProtocolVersionEnum_TLSv12_2021 *smithy.Schema
+
+var WafAcfpConfig = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafAcfpConfig",
+}, smithy.ShapeTypeStructure, 4)
+var WafAcfpConfig_payloadType *smithy.Schema
+
+var WafAcfpConfig_creationPath *smithy.Schema
+
+var WafAcfpConfig_registrationPagePath *smithy.Schema
+
+var WafAcfpConfig_responseInspection *smithy.Schema
+
+var WafAtpConfig = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafAtpConfig",
+}, smithy.ShapeTypeStructure, 5)
+var WafAtpConfig_loginPath *smithy.Schema
+
+var WafAtpConfig_payloadType *smithy.Schema
+
+var WafAtpConfig_usernameField *smithy.Schema
+
+var WafAtpConfig_passwordField *smithy.Schema
+
+var WafAtpConfig_responseInspection *smithy.Schema
+
+var WafBotControlConfig = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafBotControlConfig",
+}, smithy.ShapeTypeStructure, 1)
+var WafBotControlConfig_inspectionLevel *smithy.Schema
+
+var WafConfig = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafConfig",
+}, smithy.ShapeTypeStructure, 2)
+var WafConfig_isWafEnabled *smithy.Schema
+
+var WafConfig_wafRules *smithy.Schema
+
+var WafInspectionLevelEnum = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafInspectionLevelEnum",
+}, smithy.ShapeTypeEnum, 2)
+var WafInspectionLevelEnum_COMMON *smithy.Schema
+
+var WafInspectionLevelEnum_TARGETED *smithy.Schema
+
+var WafPayloadTypeEnum = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafPayloadTypeEnum",
+}, smithy.ShapeTypeEnum, 2)
+var WafPayloadTypeEnum_JSON *smithy.Schema
+
+var WafPayloadTypeEnum_FORM_ENCODED *smithy.Schema
+
+var WafResponseInspection = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafResponseInspection",
+}, smithy.ShapeTypeStructure, 2)
+var WafResponseInspection_successCodes *smithy.Schema
+
+var WafResponseInspection_failureCodes *smithy.Schema
+
+var WafRule = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafRule",
+}, smithy.ShapeTypeStructure, 4)
+var WafRule_name *smithy.Schema
+
+var WafRule_atpConfig *smithy.Schema
+
+var WafRule_acfpConfig *smithy.Schema
+
+var WafRule_botControlConfig *smithy.Schema
+
+var _WafRuleList = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafRuleList",
+}, smithy.ShapeTypeList, 1)
+var _WafRuleList_member *smithy.Schema
+
+var _WafStatusCodeList = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "WafStatusCodeList",
+}, smithy.ShapeTypeList, 1)
+var _WafStatusCodeList_member *smithy.Schema
 
 var AllocateStaticIpRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -5416,6 +5784,24 @@ var AttachStaticIpResult = smithy.NewSchema(smithy.ShapeID{
 	Name:      "AttachStaticIpResult",
 }, smithy.ShapeTypeStructure, 1)
 var AttachStaticIpResult_operations *smithy.Schema
+
+var CheckSubdomainAvailabilityRequest = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CheckSubdomainAvailabilityRequest",
+}, smithy.ShapeTypeStructure, 2)
+var CheckSubdomainAvailabilityRequest_subdomainName *smithy.Schema
+
+var CheckSubdomainAvailabilityRequest_reserve *smithy.Schema
+
+var CheckSubdomainAvailabilityResult = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CheckSubdomainAvailabilityResult",
+}, smithy.ShapeTypeStructure, 3)
+var CheckSubdomainAvailabilityResult_available *smithy.Schema
+
+var CheckSubdomainAvailabilityResult_reservationExpiresAt *smithy.Schema
+
+var CheckSubdomainAvailabilityResult_subdomainName *smithy.Schema
 
 var CloseInstancePublicPortsRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -5655,7 +6041,7 @@ var CreateDiskSnapshotResult_operations *smithy.Schema
 var CreateDistributionRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "CreateDistributionRequest",
-}, smithy.ShapeTypeStructure, 10)
+}, smithy.ShapeTypeStructure, 16)
 var CreateDistributionRequest_distributionName *smithy.Schema
 
 var CreateDistributionRequest_origin *smithy.Schema
@@ -5675,6 +6061,18 @@ var CreateDistributionRequest_tags *smithy.Schema
 var CreateDistributionRequest_certificateName *smithy.Schema
 
 var CreateDistributionRequest_viewerMinimumTlsProtocolVersion *smithy.Schema
+
+var CreateDistributionRequest_enablePrivateOriginAccess *smithy.Schema
+
+var CreateDistributionRequest_defaultRootObject *smithy.Schema
+
+var CreateDistributionRequest_customErrorResponses *smithy.Schema
+
+var CreateDistributionRequest_enableWaf *smithy.Schema
+
+var CreateDistributionRequest_wafRules *smithy.Schema
+
+var CreateDistributionRequest_subdomainName *smithy.Schema
 
 var CreateDistributionResult = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -5958,6 +6356,22 @@ var CreateRelationalDatabaseSnapshotResult = smithy.NewSchema(smithy.ShapeID{
 }, smithy.ShapeTypeStructure, 1)
 var CreateRelationalDatabaseSnapshotResult_operations *smithy.Schema
 
+var CreateSubdomainRequest = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CreateSubdomainRequest",
+}, smithy.ShapeTypeStructure, 2)
+var CreateSubdomainRequest_subdomainName *smithy.Schema
+
+var CreateSubdomainRequest_tags *smithy.Schema
+
+var CreateSubdomainResult = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "CreateSubdomainResult",
+}, smithy.ShapeTypeStructure, 2)
+var CreateSubdomainResult_subdomain *smithy.Schema
+
+var CreateSubdomainResult_operation *smithy.Schema
+
 var DeleteAlarmRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "DeleteAlarmRequest",
@@ -6231,6 +6645,20 @@ var DeleteRelationalDatabaseSnapshotResult = smithy.NewSchema(smithy.ShapeID{
 	Name:      "DeleteRelationalDatabaseSnapshotResult",
 }, smithy.ShapeTypeStructure, 1)
 var DeleteRelationalDatabaseSnapshotResult_operations *smithy.Schema
+
+var DeleteSubdomainRequest = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "DeleteSubdomainRequest",
+}, smithy.ShapeTypeStructure, 1)
+var DeleteSubdomainRequest_subdomainName *smithy.Schema
+
+var DeleteSubdomainResult = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "DeleteSubdomainResult",
+}, smithy.ShapeTypeStructure, 2)
+var DeleteSubdomainResult_subdomain *smithy.Schema
+
+var DeleteSubdomainResult_operation *smithy.Schema
 
 var DetachCertificateFromDistributionRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -6837,8 +7265,10 @@ var GetInstanceAccessDetailsResult_accessDetails *smithy.Schema
 var GetInstanceRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "GetInstanceRequest",
-}, smithy.ShapeTypeStructure, 1)
+}, smithy.ShapeTypeStructure, 2)
 var GetInstanceRequest_instanceName *smithy.Schema
+
+var GetInstanceRequest_includeHealthStatus *smithy.Schema
 
 var GetInstanceMetricDataRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -6887,8 +7317,10 @@ var GetInstancePortStatesResult_portStates *smithy.Schema
 var GetInstancesRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "GetInstancesRequest",
-}, smithy.ShapeTypeStructure, 1)
+}, smithy.ShapeTypeStructure, 2)
 var GetInstancesRequest_pageToken *smithy.Schema
+
+var GetInstancesRequest_includeHealthStatus *smithy.Schema
 
 var GetInstanceSnapshotRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -7351,6 +7783,22 @@ var GetStaticIpsResult_staticIps *smithy.Schema
 
 var GetStaticIpsResult_nextPageToken *smithy.Schema
 
+var GetSubdomainsRequest = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "GetSubdomainsRequest",
+}, smithy.ShapeTypeStructure, 2)
+var GetSubdomainsRequest_subdomainName *smithy.Schema
+
+var GetSubdomainsRequest_pageToken *smithy.Schema
+
+var GetSubdomainsResult = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "GetSubdomainsResult",
+}, smithy.ShapeTypeStructure, 2)
+var GetSubdomainsResult_subdomains *smithy.Schema
+
+var GetSubdomainsResult_nextPageToken *smithy.Schema
+
 var ImportKeyPairRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "ImportKeyPairRequest",
@@ -7596,8 +8044,10 @@ var StartGUISessionResult_operations *smithy.Schema
 var StartInstanceRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "StartInstanceRequest",
-}, smithy.ShapeTypeStructure, 1)
+}, smithy.ShapeTypeStructure, 2)
 var StartInstanceRequest_instanceName *smithy.Schema
+
+var StartInstanceRequest_attributeUpdates *smithy.Schema
 
 var StartInstanceResult = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -7791,7 +8241,7 @@ var UpdateDistributionBundleResult_operation *smithy.Schema
 var UpdateDistributionRequest = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
 	Name:      "UpdateDistributionRequest",
-}, smithy.ShapeTypeStructure, 9)
+}, smithy.ShapeTypeStructure, 14)
 var UpdateDistributionRequest_distributionName *smithy.Schema
 
 var UpdateDistributionRequest_origin *smithy.Schema
@@ -7809,6 +8259,16 @@ var UpdateDistributionRequest_viewerMinimumTlsProtocolVersion *smithy.Schema
 var UpdateDistributionRequest_certificateName *smithy.Schema
 
 var UpdateDistributionRequest_useDefaultCertificate *smithy.Schema
+
+var UpdateDistributionRequest_enablePrivateOriginAccess *smithy.Schema
+
+var UpdateDistributionRequest_defaultRootObject *smithy.Schema
+
+var UpdateDistributionRequest_customErrorResponses *smithy.Schema
+
+var UpdateDistributionRequest_enableWaf *smithy.Schema
+
+var UpdateDistributionRequest_wafRules *smithy.Schema
 
 var UpdateDistributionResult = smithy.NewSchema(smithy.ShapeID{
 	Namespace: "com.amazonaws.lightsail",
@@ -7912,6 +8372,24 @@ var UpdateRelationalDatabaseParametersResult = smithy.NewSchema(smithy.ShapeID{
 }, smithy.ShapeTypeStructure, 1)
 var UpdateRelationalDatabaseParametersResult_operations *smithy.Schema
 
+var UpdateSubdomainAssociationRequest = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "UpdateSubdomainAssociationRequest",
+}, smithy.ShapeTypeStructure, 3)
+var UpdateSubdomainAssociationRequest_subdomainName *smithy.Schema
+
+var UpdateSubdomainAssociationRequest_action *smithy.Schema
+
+var UpdateSubdomainAssociationRequest_targetResourceArn *smithy.Schema
+
+var UpdateSubdomainAssociationResult = smithy.NewSchema(smithy.ShapeID{
+	Namespace: "com.amazonaws.lightsail",
+	Name:      "UpdateSubdomainAssociationResult",
+}, smithy.ShapeTypeStructure, 2)
+var UpdateSubdomainAssociationResult_subdomain *smithy.Schema
+
+var UpdateSubdomainAssociationResult_operation *smithy.Schema
+
 // Initialize schema members after all schemas are declared to avoid
 // initialization cycles
 func init() {
@@ -7939,7 +8417,7 @@ func init() {
 
 	AccessKey_accessKeyId = AccessKey.AddMember("accessKeyId", _IAMAccessKeyId)
 
-	AccessKey_secretAccessKey = AccessKey.AddMember("secretAccessKey", _NonEmptyString)
+	AccessKey_secretAccessKey = AccessKey.AddMember("secretAccessKey", _SensitiveNonEmptyString)
 
 	AccessKey_status = AccessKey.AddMember("status", StatusType)
 
@@ -8111,6 +8589,8 @@ func init() {
 
 	ResourceType_Bucket = ResourceType.AddMember("Bucket", smithyprelude.Unit)
 
+	ResourceType_Subdomain = ResourceType.AddMember("Subdomain", smithyprelude.Unit)
+
 	MonitoredResourceInfo_arn = MonitoredResourceInfo.AddMember("arn", _ResourceArn)
 
 	MonitoredResourceInfo_name = MonitoredResourceInfo.AddMember("name", _ResourceName)
@@ -8196,6 +8676,20 @@ func init() {
 	MetricName_BurstCapacityTime = MetricName.AddMember("BurstCapacityTime", smithyprelude.Unit)
 
 	MetricName_BurstCapacityPercentage = MetricName.AddMember("BurstCapacityPercentage", smithyprelude.Unit)
+
+	MetricName_DiskReadOps = MetricName.AddMember("DiskReadOps", smithyprelude.Unit)
+
+	MetricName_DiskWriteOps = MetricName.AddMember("DiskWriteOps", smithyprelude.Unit)
+
+	MetricName_DiskReadBytes = MetricName.AddMember("DiskReadBytes", smithyprelude.Unit)
+
+	MetricName_DiskWriteBytes = MetricName.AddMember("DiskWriteBytes", smithyprelude.Unit)
+
+	MetricName_DiskTotalReadTime = MetricName.AddMember("DiskTotalReadTime", smithyprelude.Unit)
+
+	MetricName_DiskTotalWriteTime = MetricName.AddMember("DiskTotalWriteTime", smithyprelude.Unit)
+
+	MetricName_DiskQueueLength = MetricName.AddMember("DiskQueueLength", smithyprelude.Unit)
 
 	AlarmState_OK = AlarmState.AddMember("OK", smithyprelude.Unit)
 
@@ -9011,7 +9505,7 @@ func init() {
 
 	ContainerServiceRegistryLogin_username = ContainerServiceRegistryLogin.AddMember("username", _string)
 
-	ContainerServiceRegistryLogin_password = ContainerServiceRegistryLogin.AddMember("password", _string)
+	ContainerServiceRegistryLogin_password = ContainerServiceRegistryLogin.AddMember("password", _SensitiveString)
 
 	ContainerServiceRegistryLogin_expiresAt = ContainerServiceRegistryLogin.AddMember("expiresAt", _IsoDate)
 
@@ -9163,6 +9657,16 @@ func init() {
 
 	_DistributionBundleList_member = _DistributionBundleList.AddMember("member", DistributionBundle)
 
+	DistributionCustomErrorResponse_errorCode = DistributionCustomErrorResponse.AddMember("errorCode", _integer)
+
+	DistributionCustomErrorResponse_responseCode = DistributionCustomErrorResponse.AddMember("responseCode", _string)
+
+	DistributionCustomErrorResponse_responsePagePath = DistributionCustomErrorResponse.AddMember("responsePagePath", _string)
+
+	DistributionCustomErrorResponse_errorCachingMinTTL = DistributionCustomErrorResponse.AddMember("errorCachingMinTTL", _long)
+
+	_DistributionCustomErrorResponseList_member = _DistributionCustomErrorResponseList.AddMember("member", DistributionCustomErrorResponse)
+
 	OriginProtocolPolicyEnum_HTTPOnly = OriginProtocolPolicyEnum.AddMember("HTTPOnly", smithyprelude.Unit)
 
 	OriginProtocolPolicyEnum_HTTPSOnly = OriginProtocolPolicyEnum.AddMember("HTTPSOnly", smithyprelude.Unit)
@@ -9185,11 +9689,77 @@ func init() {
 
 	Origin_ipAddressType = Origin.AddMember("ipAddressType", OriginIpAddressTypeEnum)
 
+	Origin_isPrivateOriginAccessEnabled = Origin.AddMember("isPrivateOriginAccessEnabled", _boolean)
+
 	IpAddressType_DUALSTACK = IpAddressType.AddMember("DUALSTACK", smithyprelude.Unit)
 
 	IpAddressType_IPV4 = IpAddressType.AddMember("IPV4", smithyprelude.Unit)
 
 	IpAddressType_IPV6 = IpAddressType.AddMember("IPV6", smithyprelude.Unit)
+
+	WafPayloadTypeEnum_JSON = WafPayloadTypeEnum.AddMember("JSON", smithyprelude.Unit)
+
+	WafPayloadTypeEnum_FORM_ENCODED = WafPayloadTypeEnum.AddMember("FORM_ENCODED", smithyprelude.Unit)
+
+	_WafStatusCodeList_member = _WafStatusCodeList.AddMember("member", _integer)
+
+	WafResponseInspection_successCodes = WafResponseInspection.AddMember("successCodes", _WafStatusCodeList)
+
+	WafResponseInspection_failureCodes = WafResponseInspection.AddMember("failureCodes", _WafStatusCodeList)
+
+	WafAtpConfig_loginPath = WafAtpConfig.AddMember("loginPath", _string)
+
+	WafAtpConfig_payloadType = WafAtpConfig.AddMember("payloadType", WafPayloadTypeEnum)
+
+	WafAtpConfig_usernameField = WafAtpConfig.AddMember("usernameField", _string)
+
+	WafAtpConfig_passwordField = WafAtpConfig.AddMember("passwordField", _string)
+
+	WafAtpConfig_responseInspection = WafAtpConfig.AddMember("responseInspection", WafResponseInspection)
+
+	WafAcfpConfig_payloadType = WafAcfpConfig.AddMember("payloadType", WafPayloadTypeEnum)
+
+	WafAcfpConfig_creationPath = WafAcfpConfig.AddMember("creationPath", _string)
+
+	WafAcfpConfig_registrationPagePath = WafAcfpConfig.AddMember("registrationPagePath", _string)
+
+	WafAcfpConfig_responseInspection = WafAcfpConfig.AddMember("responseInspection", WafResponseInspection)
+
+	WafInspectionLevelEnum_COMMON = WafInspectionLevelEnum.AddMember("COMMON", smithyprelude.Unit)
+
+	WafInspectionLevelEnum_TARGETED = WafInspectionLevelEnum.AddMember("TARGETED", smithyprelude.Unit)
+
+	WafBotControlConfig_inspectionLevel = WafBotControlConfig.AddMember("inspectionLevel", WafInspectionLevelEnum)
+
+	WafRule_name = WafRule.AddMember("name", _string)
+
+	WafRule_atpConfig = WafRule.AddMember("atpConfig", WafAtpConfig)
+
+	WafRule_acfpConfig = WafRule.AddMember("acfpConfig", WafAcfpConfig)
+
+	WafRule_botControlConfig = WafRule.AddMember("botControlConfig", WafBotControlConfig)
+
+	_WafRuleList_member = _WafRuleList.AddMember("member", WafRule)
+
+	WafConfig_isWafEnabled = WafConfig.AddMember("isWafEnabled", _boolean)
+
+	WafConfig_wafRules = WafConfig.AddMember("wafRules", _WafRuleList)
+
+	LightsailDistributionSubdomainStateEnum_CREATING = LightsailDistributionSubdomainStateEnum.AddMember("CREATING", smithyprelude.Unit)
+
+	LightsailDistributionSubdomainStateEnum_ATTACHING = LightsailDistributionSubdomainStateEnum.AddMember("ATTACHING", smithyprelude.Unit)
+
+	LightsailDistributionSubdomainStateEnum_ATTACHED = LightsailDistributionSubdomainStateEnum.AddMember("ATTACHED", smithyprelude.Unit)
+
+	LightsailDistributionSubdomainStateEnum_ERROR = LightsailDistributionSubdomainStateEnum.AddMember("ERROR", smithyprelude.Unit)
+
+	LightsailDistributionSubdomain_name = LightsailDistributionSubdomain.AddMember("name", _string)
+
+	LightsailDistributionSubdomain_state = LightsailDistributionSubdomain.AddMember("state", LightsailDistributionSubdomainStateEnum)
+
+	LightsailDistributionSubdomain_errorCode = LightsailDistributionSubdomain.AddMember("errorCode", _string)
+
+	LightsailDistributionSubdomain_errorDetails = LightsailDistributionSubdomain.AddMember("errorDetails", _string)
 
 	LightsailDistribution_name = LightsailDistribution.AddMember("name", _ResourceName)
 
@@ -9233,6 +9803,14 @@ func init() {
 
 	LightsailDistribution_viewerMinimumTlsProtocolVersion = LightsailDistribution.AddMember("viewerMinimumTlsProtocolVersion", _string)
 
+	LightsailDistribution_defaultRootObject = LightsailDistribution.AddMember("defaultRootObject", _string)
+
+	LightsailDistribution_customErrorResponses = LightsailDistribution.AddMember("customErrorResponses", _DistributionCustomErrorResponseList)
+
+	LightsailDistribution_waf = LightsailDistribution.AddMember("waf", WafConfig)
+
+	LightsailDistribution_subdomain = LightsailDistribution.AddMember("subdomain", LightsailDistributionSubdomain)
+
 	_DistributionList_member = _DistributionList.AddMember("member", LightsailDistribution)
 
 	DistributionMetricName_Requests = DistributionMetricName.AddMember("Requests", smithyprelude.Unit)
@@ -9246,6 +9824,10 @@ func init() {
 	DistributionMetricName_Http4xxErrorRate = DistributionMetricName.AddMember("Http4xxErrorRate", smithyprelude.Unit)
 
 	DistributionMetricName_Http5xxErrorRate = DistributionMetricName.AddMember("Http5xxErrorRate", smithyprelude.Unit)
+
+	DistributionMetricName_WafAllowedRequests = DistributionMetricName.AddMember("WafAllowedRequests", smithyprelude.Unit)
+
+	DistributionMetricName_WafBlockedRequests = DistributionMetricName.AddMember("WafBlockedRequests", smithyprelude.Unit)
 
 	_DomainEntryOptions_key = _DomainEntryOptions.AddMember("key", _DomainEntryOptionsKeys)
 
@@ -9465,6 +10047,38 @@ func init() {
 
 	InstanceMetadataOptions_httpProtocolIpv6 = InstanceMetadataOptions.AddMember("httpProtocolIpv6", HttpProtocolIpv6)
 
+	InstanceHealthStatusValue_OK = InstanceHealthStatusValue.AddMember("OK", smithyprelude.Unit)
+
+	InstanceHealthStatusValue_IMPAIRED = InstanceHealthStatusValue.AddMember("IMPAIRED", smithyprelude.Unit)
+
+	InstanceHealthStatusValue_INITIALIZING = InstanceHealthStatusValue.AddMember("INITIALIZING", smithyprelude.Unit)
+
+	InstanceHealthStatusValue_INSUFFICIENT_DATA = InstanceHealthStatusValue.AddMember("INSUFFICIENT_DATA", smithyprelude.Unit)
+
+	InstanceHealthStatusValue_NOT_APPLICABLE = InstanceHealthStatusValue.AddMember("NOT_APPLICABLE", smithyprelude.Unit)
+
+	InstanceHealthStatusDetailName_REACHABILITY = InstanceHealthStatusDetailName.AddMember("REACHABILITY", smithyprelude.Unit)
+
+	InstanceHealthStatusDetailValue_PASSED = InstanceHealthStatusDetailValue.AddMember("PASSED", smithyprelude.Unit)
+
+	InstanceHealthStatusDetailValue_FAILED = InstanceHealthStatusDetailValue.AddMember("FAILED", smithyprelude.Unit)
+
+	InstanceHealthStatusDetailValue_INSUFFICIENT_DATA = InstanceHealthStatusDetailValue.AddMember("INSUFFICIENT_DATA", smithyprelude.Unit)
+
+	InstanceHealthStatusDetailValue_INITIALIZING = InstanceHealthStatusDetailValue.AddMember("INITIALIZING", smithyprelude.Unit)
+
+	InstanceHealthStatusDetail_name = InstanceHealthStatusDetail.AddMember("name", InstanceHealthStatusDetailName)
+
+	InstanceHealthStatusDetail_status = InstanceHealthStatusDetail.AddMember("status", InstanceHealthStatusDetailValue)
+
+	InstanceHealthStatusDetail_impairedSince = InstanceHealthStatusDetail.AddMember("impairedSince", _IsoDate)
+
+	_InstanceHealthStatusDetailList_member = _InstanceHealthStatusDetailList.AddMember("member", InstanceHealthStatusDetail)
+
+	InstanceHealthStatus_status = InstanceHealthStatus.AddMember("status", InstanceHealthStatusValue)
+
+	InstanceHealthStatus_details = InstanceHealthStatus.AddMember("details", _InstanceHealthStatusDetailList)
+
 	Instance_name = Instance.AddMember("name", _ResourceName)
 
 	Instance_arn = Instance.AddMember("arn", _NonEmptyString)
@@ -9509,7 +10123,11 @@ func init() {
 
 	Instance_metadataOptions = Instance.AddMember("metadataOptions", InstanceMetadataOptions)
 
-	PasswordData_ciphertext = PasswordData.AddMember("ciphertext", _string)
+	Instance_instanceStatus = Instance.AddMember("instanceStatus", InstanceHealthStatus)
+
+	Instance_systemStatus = Instance.AddMember("systemStatus", InstanceHealthStatus)
+
+	PasswordData_ciphertext = PasswordData.AddMember("ciphertext", _SensitiveString)
 
 	PasswordData_keyPairName = PasswordData.AddMember("keyPairName", _ResourceName)
 
@@ -9525,11 +10143,11 @@ func init() {
 
 	InstanceAccessDetails_ipv6Addresses = InstanceAccessDetails.AddMember("ipv6Addresses", _Ipv6AddressList)
 
-	InstanceAccessDetails_password = InstanceAccessDetails.AddMember("password", _string)
+	InstanceAccessDetails_password = InstanceAccessDetails.AddMember("password", _SensitiveString)
 
 	InstanceAccessDetails_passwordData = InstanceAccessDetails.AddMember("passwordData", PasswordData)
 
-	InstanceAccessDetails_privateKey = InstanceAccessDetails.AddMember("privateKey", _string)
+	InstanceAccessDetails_privateKey = InstanceAccessDetails.AddMember("privateKey", _SensitiveString)
 
 	InstanceAccessDetails_protocol = InstanceAccessDetails.AddMember("protocol", InstanceAccessProtocol)
 
@@ -9538,6 +10156,8 @@ func init() {
 	InstanceAccessDetails_username = InstanceAccessDetails.AddMember("username", _string)
 
 	InstanceAccessDetails_hostKeys = InstanceAccessDetails.AddMember("hostKeys", _HostKeysList)
+
+	InstanceAttributeUpdates_bundleId = InstanceAttributeUpdates.AddMember("bundleId", _NonEmptyString)
 
 	PortInfoSourceType_Default = PortInfoSourceType.AddMember("Default", smithyprelude.Unit)
 
@@ -9620,6 +10240,20 @@ func init() {
 	InstanceMetricName_BurstCapacityPercentage = InstanceMetricName.AddMember("BurstCapacityPercentage", smithyprelude.Unit)
 
 	InstanceMetricName_MetadataNoToken = InstanceMetricName.AddMember("MetadataNoToken", smithyprelude.Unit)
+
+	InstanceMetricName_DiskReadOps = InstanceMetricName.AddMember("DiskReadOps", smithyprelude.Unit)
+
+	InstanceMetricName_DiskWriteOps = InstanceMetricName.AddMember("DiskWriteOps", smithyprelude.Unit)
+
+	InstanceMetricName_DiskReadBytes = InstanceMetricName.AddMember("DiskReadBytes", smithyprelude.Unit)
+
+	InstanceMetricName_DiskWriteBytes = InstanceMetricName.AddMember("DiskWriteBytes", smithyprelude.Unit)
+
+	InstanceMetricName_DiskTotalReadTime = InstanceMetricName.AddMember("DiskTotalReadTime", smithyprelude.Unit)
+
+	InstanceMetricName_DiskTotalWriteTime = InstanceMetricName.AddMember("DiskTotalWriteTime", smithyprelude.Unit)
+
+	InstanceMetricName_DiskQueueLength = InstanceMetricName.AddMember("DiskQueueLength", smithyprelude.Unit)
 
 	PortState_Open = PortState.AddMember("Open", smithyprelude.Unit)
 
@@ -10165,6 +10799,12 @@ func init() {
 
 	OperationType_GetProfile = OperationType.AddMember("GetProfile", smithyprelude.Unit)
 
+	OperationType_CreateSubdomain = OperationType.AddMember("CreateSubdomain", smithyprelude.Unit)
+
+	OperationType_UpdateSubdomainAssociation = OperationType.AddMember("UpdateSubdomainAssociation", smithyprelude.Unit)
+
+	OperationType_DeleteSubdomain = OperationType.AddMember("DeleteSubdomain", smithyprelude.Unit)
+
 	OperationStatus_NotStarted = OperationStatus.AddMember("NotStarted", smithyprelude.Unit)
 
 	OperationStatus_Started = OperationStatus.AddMember("Started", smithyprelude.Unit)
@@ -10235,7 +10875,7 @@ func init() {
 
 	_PendingMaintenanceActionList_member = _PendingMaintenanceActionList.AddMember("member", PendingMaintenanceAction)
 
-	PendingModifiedRelationalDatabaseValues_masterUserPassword = PendingModifiedRelationalDatabaseValues.AddMember("masterUserPassword", _string)
+	PendingModifiedRelationalDatabaseValues_masterUserPassword = PendingModifiedRelationalDatabaseValues.AddMember("masterUserPassword", _SensitiveString)
 
 	PendingModifiedRelationalDatabaseValues_engineVersion = PendingModifiedRelationalDatabaseValues.AddMember("engineVersion", _string)
 
@@ -10591,6 +11231,60 @@ func init() {
 
 	Status_FailedStoppingGUISession = Status.AddMember("FailedStoppingGUISession", smithyprelude.Unit)
 
+	SubdomainState_CREATING = SubdomainState.AddMember("CREATING", smithyprelude.Unit)
+
+	SubdomainState_CREATE_FAILED = SubdomainState.AddMember("CREATE_FAILED", smithyprelude.Unit)
+
+	SubdomainState_UNATTACHED = SubdomainState.AddMember("UNATTACHED", smithyprelude.Unit)
+
+	SubdomainState_ATTACHING = SubdomainState.AddMember("ATTACHING", smithyprelude.Unit)
+
+	SubdomainState_ATTACHED = SubdomainState.AddMember("ATTACHED", smithyprelude.Unit)
+
+	SubdomainState_DETACHING = SubdomainState.AddMember("DETACHING", smithyprelude.Unit)
+
+	SubdomainState_TRANSFERRING = SubdomainState.AddMember("TRANSFERRING", smithyprelude.Unit)
+
+	SubdomainState_IMPLICIT = SubdomainState.AddMember("IMPLICIT", smithyprelude.Unit)
+
+	SubdomainAttachableResource_arn = SubdomainAttachableResource.AddMember("arn", _NonEmptyString)
+
+	SubdomainAttachableResource_name = SubdomainAttachableResource.AddMember("name", _ResourceName)
+
+	SubdomainAttachableResource_attachedAt = SubdomainAttachableResource.AddMember("attachedAt", _IsoDate)
+
+	_SubdomainList_member = _SubdomainList.AddMember("member", Subdomain)
+
+	Subdomain_subdomainName = Subdomain.AddMember("subdomainName", _string)
+
+	Subdomain_arn = Subdomain.AddMember("arn", _NonEmptyString)
+
+	Subdomain_fqdn = Subdomain.AddMember("fqdn", _string)
+
+	Subdomain_depth = Subdomain.AddMember("depth", _integer)
+
+	Subdomain_state = Subdomain.AddMember("state", SubdomainState)
+
+	Subdomain_attachedResource = Subdomain.AddMember("attachedResource", SubdomainAttachableResource)
+
+	Subdomain_attachingResource = Subdomain.AddMember("attachingResource", SubdomainAttachableResource)
+
+	Subdomain_location = Subdomain.AddMember("location", ResourceLocation)
+
+	Subdomain_createdAt = Subdomain.AddMember("createdAt", _IsoDate)
+
+	Subdomain_parentFqdn = Subdomain.AddMember("parentFqdn", _string)
+
+	Subdomain_children = Subdomain.AddMember("children", _SubdomainList)
+
+	Subdomain_tags = Subdomain.AddMember("tags", _TagList)
+
+	SubdomainAssociationAction_ASSOCIATE = SubdomainAssociationAction.AddMember("ASSOCIATE", smithyprelude.Unit)
+
+	SubdomainAssociationAction_DISASSOCIATE = SubdomainAssociationAction.AddMember("DISASSOCIATE", smithyprelude.Unit)
+
+	SubdomainAssociationAction_TRANSFER = SubdomainAssociationAction.AddMember("TRANSFER", smithyprelude.Unit)
+
 	_TagKeyList_member = _TagKeyList.AddMember("member", _TagKey)
 
 	UnauthenticatedException_code = UnauthenticatedException.AddMember("code", _string)
@@ -10646,6 +11340,16 @@ func init() {
 	AttachStaticIpRequest_instanceName = AttachStaticIpRequest.AddMember("instanceName", _ResourceName)
 
 	AttachStaticIpResult_operations = AttachStaticIpResult.AddMember("operations", _OperationList)
+
+	CheckSubdomainAvailabilityRequest_subdomainName = CheckSubdomainAvailabilityRequest.AddMember("subdomainName", _string)
+
+	CheckSubdomainAvailabilityRequest_reserve = CheckSubdomainAvailabilityRequest.AddMember("reserve", _boolean)
+
+	CheckSubdomainAvailabilityResult_available = CheckSubdomainAvailabilityResult.AddMember("available", _boolean)
+
+	CheckSubdomainAvailabilityResult_reservationExpiresAt = CheckSubdomainAvailabilityResult.AddMember("reservationExpiresAt", _IsoDate)
+
+	CheckSubdomainAvailabilityResult_subdomainName = CheckSubdomainAvailabilityResult.AddMember("subdomainName", _string)
 
 	CloseInstancePublicPortsRequest_portInfo = CloseInstancePublicPortsRequest.AddMember("portInfo", PortInfo)
 
@@ -10797,6 +11501,18 @@ func init() {
 
 	CreateDistributionRequest_viewerMinimumTlsProtocolVersion = CreateDistributionRequest.AddMember("viewerMinimumTlsProtocolVersion", ViewerMinimumTlsProtocolVersionEnum)
 
+	CreateDistributionRequest_enablePrivateOriginAccess = CreateDistributionRequest.AddMember("enablePrivateOriginAccess", _boolean)
+
+	CreateDistributionRequest_defaultRootObject = CreateDistributionRequest.AddMember("defaultRootObject", _string)
+
+	CreateDistributionRequest_customErrorResponses = CreateDistributionRequest.AddMember("customErrorResponses", _DistributionCustomErrorResponseList)
+
+	CreateDistributionRequest_enableWaf = CreateDistributionRequest.AddMember("enableWaf", _boolean)
+
+	CreateDistributionRequest_wafRules = CreateDistributionRequest.AddMember("wafRules", _WafRuleList)
+
+	CreateDistributionRequest_subdomainName = CreateDistributionRequest.AddMember("subdomainName", _string)
+
 	CreateDistributionResult_distribution = CreateDistributionResult.AddMember("distribution", LightsailDistribution)
 
 	CreateDistributionResult_operation = CreateDistributionResult.AddMember("operation", Operation)
@@ -10891,7 +11607,7 @@ func init() {
 
 	CreateKeyPairResult_publicKeyBase64 = CreateKeyPairResult.AddMember("publicKeyBase64", _Base64)
 
-	CreateKeyPairResult_privateKeyBase64 = CreateKeyPairResult.AddMember("privateKeyBase64", _Base64)
+	CreateKeyPairResult_privateKeyBase64 = CreateKeyPairResult.AddMember("privateKeyBase64", _SensitiveBase64)
 
 	CreateKeyPairResult_operation = CreateKeyPairResult.AddMember("operation", Operation)
 
@@ -10978,6 +11694,14 @@ func init() {
 	CreateRelationalDatabaseSnapshotRequest_tags = CreateRelationalDatabaseSnapshotRequest.AddMember("tags", _TagList)
 
 	CreateRelationalDatabaseSnapshotResult_operations = CreateRelationalDatabaseSnapshotResult.AddMember("operations", _OperationList)
+
+	CreateSubdomainRequest_subdomainName = CreateSubdomainRequest.AddMember("subdomainName", _string)
+
+	CreateSubdomainRequest_tags = CreateSubdomainRequest.AddMember("tags", _TagList)
+
+	CreateSubdomainResult_subdomain = CreateSubdomainResult.AddMember("subdomain", Subdomain)
+
+	CreateSubdomainResult_operation = CreateSubdomainResult.AddMember("operation", Operation)
 
 	DeleteAlarmRequest_alarmName = DeleteAlarmRequest.AddMember("alarmName", _ResourceName, &smithytraits.HTTPLabel{})
 
@@ -11083,6 +11807,12 @@ func init() {
 
 	DeleteRelationalDatabaseSnapshotResult_operations = DeleteRelationalDatabaseSnapshotResult.AddMember("operations", _OperationList)
 
+	DeleteSubdomainRequest_subdomainName = DeleteSubdomainRequest.AddMember("subdomainName", _string)
+
+	DeleteSubdomainResult_subdomain = DeleteSubdomainResult.AddMember("subdomain", Subdomain)
+
+	DeleteSubdomainResult_operation = DeleteSubdomainResult.AddMember("operation", Operation)
+
 	DetachCertificateFromDistributionRequest_distributionName = DetachCertificateFromDistributionRequest.AddMember("distributionName", _ResourceName)
 
 	DetachCertificateFromDistributionResult_operation = DetachCertificateFromDistributionResult.AddMember("operation", Operation)
@@ -11109,7 +11839,7 @@ func init() {
 
 	DownloadDefaultKeyPairResult_publicKeyBase64 = DownloadDefaultKeyPairResult.AddMember("publicKeyBase64", _Base64)
 
-	DownloadDefaultKeyPairResult_privateKeyBase64 = DownloadDefaultKeyPairResult.AddMember("privateKeyBase64", _Base64)
+	DownloadDefaultKeyPairResult_privateKeyBase64 = DownloadDefaultKeyPairResult.AddMember("privateKeyBase64", _SensitiveBase64)
 
 	DownloadDefaultKeyPairResult_createdAt = DownloadDefaultKeyPairResult.AddMember("createdAt", _IsoDate)
 
@@ -11363,6 +12093,8 @@ func init() {
 
 	GetInstanceRequest_instanceName = GetInstanceRequest.AddMember("instanceName", _ResourceName)
 
+	GetInstanceRequest_includeHealthStatus = GetInstanceRequest.AddMember("includeHealthStatus", _boolean)
+
 	GetInstanceMetricDataRequest_instanceName = GetInstanceMetricDataRequest.AddMember("instanceName", _ResourceName)
 
 	GetInstanceMetricDataRequest_metricName = GetInstanceMetricDataRequest.AddMember("metricName", InstanceMetricName)
@@ -11388,6 +12120,8 @@ func init() {
 	GetInstancePortStatesResult_portStates = GetInstancePortStatesResult.AddMember("portStates", _InstancePortStateList)
 
 	GetInstancesRequest_pageToken = GetInstancesRequest.AddMember("pageToken", _string)
+
+	GetInstancesRequest_includeHealthStatus = GetInstancesRequest.AddMember("includeHealthStatus", _boolean)
 
 	GetInstanceSnapshotRequest_instanceSnapshotName = GetInstanceSnapshotRequest.AddMember("instanceSnapshotName", _ResourceName)
 
@@ -11605,6 +12339,14 @@ func init() {
 
 	GetStaticIpsResult_nextPageToken = GetStaticIpsResult.AddMember("nextPageToken", _string)
 
+	GetSubdomainsRequest_subdomainName = GetSubdomainsRequest.AddMember("subdomainName", _string)
+
+	GetSubdomainsRequest_pageToken = GetSubdomainsRequest.AddMember("pageToken", _string)
+
+	GetSubdomainsResult_subdomains = GetSubdomainsResult.AddMember("subdomains", _SubdomainList)
+
+	GetSubdomainsResult_nextPageToken = GetSubdomainsResult.AddMember("nextPageToken", _string)
+
 	ImportKeyPairRequest_keyPairName = ImportKeyPairRequest.AddMember("keyPairName", _ResourceName)
 
 	ImportKeyPairRequest_publicKeyBase64 = ImportKeyPairRequest.AddMember("publicKeyBase64", _Base64)
@@ -11719,6 +12461,8 @@ func init() {
 
 	StartInstanceRequest_instanceName = StartInstanceRequest.AddMember("instanceName", _ResourceName)
 
+	StartInstanceRequest_attributeUpdates = StartInstanceRequest.AddMember("attributeUpdates", InstanceAttributeUpdates)
+
 	StartInstanceResult_operations = StartInstanceResult.AddMember("operations", _OperationList)
 
 	StartRelationalDatabaseRequest_relationalDatabaseName = StartRelationalDatabaseRequest.AddMember("relationalDatabaseName", _ResourceName)
@@ -11825,6 +12569,16 @@ func init() {
 
 	UpdateDistributionRequest_useDefaultCertificate = UpdateDistributionRequest.AddMember("useDefaultCertificate", _boolean)
 
+	UpdateDistributionRequest_enablePrivateOriginAccess = UpdateDistributionRequest.AddMember("enablePrivateOriginAccess", _boolean)
+
+	UpdateDistributionRequest_defaultRootObject = UpdateDistributionRequest.AddMember("defaultRootObject", _string)
+
+	UpdateDistributionRequest_customErrorResponses = UpdateDistributionRequest.AddMember("customErrorResponses", _DistributionCustomErrorResponseList)
+
+	UpdateDistributionRequest_enableWaf = UpdateDistributionRequest.AddMember("enableWaf", _boolean)
+
+	UpdateDistributionRequest_wafRules = UpdateDistributionRequest.AddMember("wafRules", _WafRuleList)
+
 	UpdateDistributionResult_operation = UpdateDistributionResult.AddMember("operation", Operation)
 
 	UpdateDomainEntryRequest_domainName = UpdateDomainEntryRequest.AddMember("domainName", _DomainName)
@@ -11882,5 +12636,15 @@ func init() {
 	UpdateRelationalDatabaseParametersRequest_parameters = UpdateRelationalDatabaseParametersRequest.AddMember("parameters", _RelationalDatabaseParameterList)
 
 	UpdateRelationalDatabaseParametersResult_operations = UpdateRelationalDatabaseParametersResult.AddMember("operations", _OperationList)
+
+	UpdateSubdomainAssociationRequest_subdomainName = UpdateSubdomainAssociationRequest.AddMember("subdomainName", _string)
+
+	UpdateSubdomainAssociationRequest_action = UpdateSubdomainAssociationRequest.AddMember("action", SubdomainAssociationAction)
+
+	UpdateSubdomainAssociationRequest_targetResourceArn = UpdateSubdomainAssociationRequest.AddMember("targetResourceArn", _string)
+
+	UpdateSubdomainAssociationResult_subdomain = UpdateSubdomainAssociationResult.AddMember("subdomain", Subdomain)
+
+	UpdateSubdomainAssociationResult_operation = UpdateSubdomainAssociationResult.AddMember("operation", Operation)
 
 }

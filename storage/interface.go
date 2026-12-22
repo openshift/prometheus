@@ -30,6 +30,9 @@ import (
 // The errors exposed.
 var (
 	ErrNotFound = errors.New("not found")
+	// ErrCostSamplingUnsupported means the requested window cannot be sampled incrementally.
+	// It must not be returned with other failures, including failures closing rejected readers.
+	ErrCostSamplingUnsupported = errors.New("bounded query cost sampling is unavailable")
 	// ErrOutOfOrderSample is when out of order support is disabled and the sample is out of order.
 	ErrOutOfOrderSample = errors.New("out of order sample")
 	// ErrOutOfBounds is when out of order support is disabled and the sample is older than the min valid time for the append.
@@ -161,6 +164,16 @@ func (q *MockQuerier) Select(_ context.Context, sortSeries bool, hints *SelectHi
 type ChunkQueryable interface {
 	// ChunkQuerier returns a new ChunkQuerier on the storage.
 	ChunkQuerier(mint, maxt int64) (ChunkQuerier, error)
+}
+
+// CostSamplingQueryable optionally provides incremental density and point-size sampling.
+// The source must retain its selected backends across reloads and must not eagerly
+// encode a whole series or window. Unsupported windows return ErrCostSamplingUnsupported
+// after closing any opened readers; other failures remain errors.
+// False means unsupported; nil with true means a definitively empty backend.
+// Callers own each returned querier, but not the source itself.
+type CostSamplingQueryable interface {
+	CostSamplingQueryable() (SampleAndChunkQueryable, bool)
 }
 
 // ChunkQuerier provides querying access over time series data of a fixed time range.
@@ -331,6 +344,44 @@ func ErrSearchResultSet(err error, warnings ...annotations.Annotations) SearchRe
 type LabelHints struct {
 	// Maximum number of results returned. Use a value of 0 to disable.
 	Limit int
+
+	// LimitSmallest requires Limit and will select the lexically smallest N
+	// values of the full set.
+	LimitSmallest bool
+
+	// ValueFilter, if set, reports whether a label value can be part of the
+	// result. It is an optimization hint: a reader may call it to skip values
+	// before it does per-value postings work, or it may ignore it. The caller
+	// must still filter the values that the reader returns.
+	//
+	// Leave Limit at zero when ValueFilter is set. A reader that ignores
+	// ValueFilter applies Limit to the unfiltered values, so the caller can
+	// receive fewer matching values than exist.
+	ValueFilter func(value string) bool
+}
+
+// AllowsEarlyStop reports whether a read may stop as soon as it holds Limit
+// values. It will return false when no Limit is set or LimitSmallest is true.
+func (h *LabelHints) AllowsEarlyStop() bool {
+	return h != nil && h.Limit > 0 && !h.LimitSmallest
+}
+
+// ApplyLimit reduces values to at most Limit entries. It keeps the lexically
+// smallest values when LimitSmallest is set, and otherwise the leading ones. A
+// nil receiver, and a Limit of zero or less, both leave values unchanged.
+//
+// The limited result set is returned, along with a bool which indicates if the result
+// has re-used the same input slice or if a newly allocated slice has been created.
+//
+// Do not mutate the returned slice if the returned allocated=false.
+func (h *LabelHints) ApplyLimit(values []string) (limited []string, allocated bool) {
+	if h == nil || h.Limit <= 0 || len(values) <= h.Limit {
+		return values, false
+	}
+	if h.LimitSmallest {
+		return smallestNValues(values, h.Limit), true
+	}
+	return values[:h.Limit], false
 }
 
 // SearchHints configures search operations with filtering and scoring.
@@ -366,6 +417,8 @@ type SearchResult struct {
 //
 // For a given Value and SearchHints.Filter, Score must be deterministic
 // and identical across Searcher implementations.
+// Implementations must stop on context cancellation and report the context error through Err.
+// Composites may convert errors from best-effort secondary storage into warnings.
 type Searcher interface {
 	// SearchLabelNames returns an iterator over label names matching the search criteria.
 	// Results include relevance scores based on the Filter.
@@ -433,11 +486,16 @@ type Appender interface {
 	StartTimestampAppender
 }
 
-// GetRef is an extra interface on Appenders used by downstream projects
-// (e.g. Cortex) to avoid maintaining a parallel set of references.
+// GetRef is an extra interface on Appenders. Scraping uses it to keep the
+// labels the storage already holds instead of its own copy, and downstream
+// projects (e.g. Cortex) use it to avoid maintaining a parallel set of references.
+// Under -tags dedupelabels, storages that replace series labels on symbol table
+// rebuilds (such as tsdb.Head) are skipped unless the appender also implements
+// ImmutableGetRefLabels() bool returning true.
 type GetRef interface {
-	// GetRef returns a reference number that can be used to pass to AppenderV2.Append(),
-	// and a set of labels that will not cause another copy when passed to AppenderV2.Append().
+	// GetRef returns a reference number that can be used to pass to Appender.Append()
+	// or AppenderV2.Append(), and a set of labels that will not cause another copy
+	// when passed to Appender.Append() or AppenderV2.Append().
 	// 0 means the appender does not have a reference to this series.
 	// hash should be a hash of lset.
 	GetRef(lset labels.Labels, hash uint64) (SeriesRef, labels.Labels)

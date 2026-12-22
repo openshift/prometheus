@@ -28,7 +28,9 @@ type Client struct {
 	httpClient            httpClient
 	auth                  auth.Auth
 	apiURL                string
+	apiMetadata           ApiMetadata
 	s3Endpoint            string
+	s3UsePathStyle        bool
 	userAgent             string
 	defaultOrganizationID *string
 	defaultProjectID      *string
@@ -37,11 +39,17 @@ type Client struct {
 	defaultPageSize       *uint32
 }
 
+type ApiMetadata struct {
+	Platform  string
+	Partition string
+	Domain    string
+}
+
 func defaultOptions() []ClientOption {
 	return []ClientOption{
 		WithoutAuth(),
 		WithAPIURL("https://api.scaleway.com"),
-		withDefaultUserAgent(userAgent),
+		WithDefaultUserAgent(defaultUserAgent),
 	}
 }
 
@@ -83,13 +91,14 @@ func NewClient(opts ...ClientOption) (*Client, error) {
 		setRequestLogging(s.httpClient)
 	}
 
-	logger.Debugf("client: using sdk version " + getVersion() + "\n")
+	logger.Debugf("client: using sdk version %s\n", getVersion())
 
 	return &Client{
 		auth:                  s.token,
 		httpClient:            s.httpClient,
 		apiURL:                s.apiURL,
 		s3Endpoint:            s.s3Endpoint,
+		s3UsePathStyle:        s.s3UsePathStyle,
 		userAgent:             s.userAgent,
 		defaultOrganizationID: s.defaultOrganizationID,
 		defaultProjectID:      s.defaultProjectID,
@@ -97,6 +106,27 @@ func NewClient(opts ...ClientOption) (*Client, error) {
 		defaultZone:           s.defaultZone,
 		defaultPageSize:       s.defaultPageSize,
 	}, nil
+}
+
+// GetAPIMetadata returns the API metadata exposed by the API
+// Gateway. This metadata holds information on the platform,
+// the partition and the domain on which the Scaleway cloud is
+// running.
+func (c *Client) GetAPIMetadata() (ApiMetadata, error) {
+	if c.apiMetadata != (ApiMetadata{}) {
+		return c.apiMetadata, nil
+	}
+
+	scwReq := &ScalewayRequest{
+		Method: "GET",
+		Path:   "/metadata",
+	}
+
+	err := c.Do(scwReq, &c.apiMetadata)
+	if err != nil {
+		return ApiMetadata{}, errors.Wrap(err, "could request api metadata")
+	}
+	return c.apiMetadata, nil
 }
 
 // GetDefaultOrganizationID returns the default organization ID
@@ -156,6 +186,15 @@ func (c *Client) GetAccessKey() (accessKey string, exists bool) {
 	return "", false
 }
 
+// GetUserAgent returns the user agent of the client. This value should never
+// be empty if the client was created with NewClient().
+func (c *Client) GetUserAgent() (userAgent string, exists bool) {
+	if c.userAgent != "" {
+		return c.userAgent, true
+	}
+	return "", false
+}
+
 // GetS3Endpoint returns the S3 endpoint of the client.
 // This value can be set in the client option
 // WithS3Endpoint(). Be aware this value can be empty.
@@ -165,6 +204,12 @@ func (c *Client) GetS3Endpoint() (s3Endpoint string, exists bool) {
 	}
 
 	return "", false
+}
+
+// GetS3UsePathStyle returns the S3UsePathStyle option value.
+// This value can be set in the client option WithS3UsePathStyle().
+func (c *Client) GetS3UsePathStyle() (s3UsePathStyle bool) {
+	return c.s3UsePathStyle
 }
 
 // GetDefaultPageSize returns the default page size of the client.
@@ -321,8 +366,16 @@ func listerAppend(recv any, elems any) (uint64, error) {
 	panic(fmt.Errorf("%T does not support pagination but checks failed, should not happen", recv))
 }
 
+type tokenLister interface {
+	UnsafeNextPageToken() *string
+	UnsafeGetTotalCount() uint64
+	UnsafeAppend(any) (uint64, error)
+}
+
 func isLister(i any) bool {
 	switch i.(type) {
+	case tokenLister:
+		return true
 	case lister:
 		return true
 	case lister32:
@@ -336,6 +389,34 @@ const maxPageCount uint64 = math.MaxUint32
 
 // doListAll collects all pages of a List request and aggregate all results on a single response.
 func (c *Client) doListAll(req *ScalewayRequest, res any) (err error) {
+	if _, ok := res.(tokenLister); ok {
+		var nextPageToken *string
+		for {
+			if nextPageToken != nil {
+				req.Query.Set("page_token", *nextPageToken)
+			}
+
+			// request the next page
+			nextPage := newVariableFromType(res)
+			err := c.do(req, nextPage)
+			if err != nil {
+				return err
+			}
+
+			// append results
+			_, err = listerAppend(res, nextPage)
+			if err != nil {
+				return err
+			}
+
+			nextPageToken = nextPage.(tokenLister).UnsafeNextPageToken()
+			if nextPageToken == nil || *nextPageToken == "" {
+				break
+			}
+		}
+		return nil
+	}
+
 	// check for lister interface
 	if isLister(res) {
 		pageCount := maxPageCount

@@ -14,321 +14,41 @@
 package sender
 
 import (
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"bytes"
+	"encoding/binary"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
+	"time"
 
-	"github.com/golang/snappy"
 	writev1 "github.com/prometheus/prometheus/prompb"
+	dto "github.com/prometheus/prometheus/prompb/io/prometheus/client"
 	writev2 "github.com/prometheus/prometheus/prompb/io/prometheus/write/v2"
 	"github.com/stretchr/testify/require"
 )
 
-// CapturedRequest represents a captured HTTP request from a sender.
-// DEPRECATED: To kill, use sendertest.
-type CapturedRequest struct {
-	Headers http.Header
-	Body    []byte
-	Request *writev2.Request
-}
-
-// MockReceiver is an HTTP server that captures remote write requests.
-// DEPRECATED: To kill, use sendertest.
-type MockReceiver struct {
-	server   *httptest.Server
-	mu       sync.Mutex
-	requests []CapturedRequest
-	response MockReceiverResponse
-}
-
-// MockReceiverResponse configures the response behavior of the mock receiver.
-// DEPRECATED: To kill, use sendertest.
-type MockReceiverResponse struct {
-	StatusCode        int
-	Headers           map[string]string
-	Body              string
-	SamplesWritten    int
-	ExemplarsWritten  int
-	HistogramsWritten int
-}
-
-// NewMockReceiver creates a new mock HTTP receiver for testing senders.
-// DEPRECATED: To kill, use sendertest.
-func NewMockReceiver() *MockReceiver {
-	mr := &MockReceiver{
-		requests: make([]CapturedRequest, 0),
-		response: MockReceiverResponse{
-			StatusCode: http.StatusNoContent,
-		},
-	}
-
-	mr.server = httptest.NewServer(http.HandlerFunc(mr.handleRequest))
-	return mr
-}
-
-// handleRequest handles incoming remote write requests.
-func (mr *MockReceiver) handleRequest(w http.ResponseWriter, r *http.Request) {
-	mr.mu.Lock()
-	defer mr.mu.Unlock()
-
-	headers := r.Header.Clone()
-
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "Failed to read request body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-
-	var req writev2.Request
-	var decoded []byte
-
-	contentEncoding := r.Header.Get("Content-Encoding")
-	if contentEncoding == "snappy" {
-		decoded, err = snappy.Decode(nil, body)
-		if err != nil {
-			http.Error(w, "Failed to decode snappy", http.StatusBadRequest)
-			return
-		}
-	} else {
-		decoded = body
-	}
-
-	if err := req.Unmarshal(decoded); err != nil {
-		http.Error(w, "Failed to unmarshal protobuf", http.StatusBadRequest)
-		return
-	}
-
-	mr.requests = append(mr.requests, CapturedRequest{
-		Headers: headers,
-		Body:    body,
-		Request: &req,
-	})
-
-	for k, v := range mr.response.Headers {
-		w.Header().Set(k, v)
-	}
-
-	// Set X-Prometheus-Remote-Write-*-Written headers if response is successful.
-	if mr.response.StatusCode >= 200 && mr.response.StatusCode < 300 {
-		// If response counts are explicitly configured, use those. Otherwise, automatically count what we actually received.
-		samplesWritten := mr.response.SamplesWritten
-		exemplarsWritten := mr.response.ExemplarsWritten
-		histogramsWritten := mr.response.HistogramsWritten
-
-		// Auto-count if not explicitly set.
-		if samplesWritten == 0 && exemplarsWritten == 0 && histogramsWritten == 0 {
-			for _, ts := range req.Timeseries {
-				samplesWritten += len(ts.Samples)
-				exemplarsWritten += len(ts.Exemplars)
-				histogramsWritten += len(ts.Histograms)
-			}
-		}
-
-		w.Header().Set("X-Prometheus-Remote-Write-Samples-Written", fmt.Sprintf("%d", samplesWritten))
-		w.Header().Set("X-Prometheus-Remote-Write-Exemplars-Written", fmt.Sprintf("%d", exemplarsWritten))
-		w.Header().Set("X-Prometheus-Remote-Write-Histograms-Written", fmt.Sprintf("%d", histogramsWritten))
-	}
-
-	w.WriteHeader(mr.response.StatusCode)
-	if mr.response.Body != "" {
-		w.Write([]byte(mr.response.Body))
-	}
-}
-
-// URL returns the URL of the mock receiver.
-func (mr *MockReceiver) URL() string {
-	return mr.server.URL
-}
-
-// Close shuts down the mock receiver server.
-func (mr *MockReceiver) Close() {
-	mr.server.Close()
-}
-
-// GetRequests returns all captured requests.
-func (mr *MockReceiver) GetRequests() []CapturedRequest {
-	mr.mu.Lock()
-	defer mr.mu.Unlock()
-	return append([]CapturedRequest{}, mr.requests...)
-}
-
-// GetLastRequest returns the most recent captured request, or nil if none.
-func (mr *MockReceiver) GetLastRequest() *CapturedRequest {
-	mr.mu.Lock()
-	defer mr.mu.Unlock()
-	if len(mr.requests) == 0 {
-		return nil
-	}
-	return &mr.requests[len(mr.requests)-1]
-}
-
-// ClearRequests clears all captured requests.
-func (mr *MockReceiver) ClearRequests() {
-	mr.mu.Lock()
-	defer mr.mu.Unlock()
-	mr.requests = make([]CapturedRequest, 0)
-}
-
-// SetResponse configures the response behavior.
-func (mr *MockReceiver) SetResponse(resp MockReceiverResponse) {
-	mr.mu.Lock()
-	defer mr.mu.Unlock()
-	mr.response = resp
-}
-
-// MockScrapeTarget is an HTTP server that serves metrics in Prometheus format.
-// DEPRECATED: To kill, use sendertest.
-type MockScrapeTarget struct {
-	server  *httptest.Server
-	mu      sync.Mutex
-	metrics string
-}
-
-// NewMockScrapeTarget creates a new mock scrape target.
-func NewMockScrapeTarget(initialMetrics string) *MockScrapeTarget {
-	mst := &MockScrapeTarget{
-		metrics: initialMetrics,
-	}
-	mst.server = httptest.NewServer(http.HandlerFunc(mst.handleScrape))
-	return mst
-}
-
-// handleScrape serves metrics in Prometheus exposition format or OpenMetrics format.
-// If the metrics contain exemplars (detected by "# {" pattern), use OpenMetrics format.
-func (mst *MockScrapeTarget) handleScrape(w http.ResponseWriter, r *http.Request) {
-	mst.mu.Lock()
-	defer mst.mu.Unlock()
-
-	hasExemplars := containsExemplars(mst.metrics)
-	metrics := mst.metrics
-
-	if hasExemplars {
-		contentType := "application/openmetrics-text; version=1.0.0; charset=utf-8"
-		if !strings.HasSuffix(metrics, "# EOF\n") {
-			metrics = metrics + "# EOF\n"
-		}
-		w.Header().Set("Content-Type", contentType)
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(metrics))
-		return
-	}
-
-	// Normal text format for non-exemplar metrics.
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(metrics))
-}
-
-// URL returns the URL of the mock scrape target.
-func (mst *MockScrapeTarget) URL() string {
-	return mst.server.URL
-}
-
-// UpdateMetrics updates the metrics served by the scrape target.
-func (mst *MockScrapeTarget) UpdateMetrics(metrics string) {
-	mst.mu.Lock()
-	defer mst.mu.Unlock()
-	mst.metrics = metrics
-}
-
-// Close shuts down the mock scrape target server.
-func (mst *MockScrapeTarget) Close() {
-	mst.server.Close()
-}
-
 // extractLabels extracts labels from a TimeSeries using the symbol table.
 func extractLabels(ts *writev2.TimeSeries, symbols []string) map[string]string {
-	labels := make(map[string]string)
-	refs := ts.LabelsRefs
-
-	// Labels are stored as pairs: [key_ref, value_ref, key_ref, value_ref, ...].
-	for i := 0; i < len(refs); i += 2 {
-		if i+1 >= len(refs) {
-			break
-		}
-		keyRef := refs[i]
-		valueRef := refs[i+1]
-
-		// Validate symbol indices.
-		if int(keyRef) >= len(symbols) || int(valueRef) >= len(symbols) {
-			continue
-		}
-
-		key := symbols[keyRef]
-		value := symbols[valueRef]
-		labels[key] = value
-	}
-
-	return labels
+	return extractRefsLabels(ts.LabelsRefs, symbols)
 }
 
 // extractExemplarLabels extracts labels from an Exemplar using the symbol table.
 func extractExemplarLabels(ex *writev2.Exemplar, symbols []string) map[string]string {
-	labels := make(map[string]string)
-	refs := ex.LabelsRefs
+	return extractRefsLabels(ex.LabelsRefs, symbols)
+}
 
-	for i := 0; i < len(refs); i += 2 {
-		if i+1 >= len(refs) {
-			break
-		}
+func extractRefsLabels(refs []uint32, symbols []string) map[string]string {
+	labels := make(map[string]string, len(refs)/2)
+	// Labels are stored as pairs: [key_ref, value_ref, key_ref, value_ref, ...].
+	for i := 0; i+1 < len(refs); i += 2 {
 		keyRef := refs[i]
 		valueRef := refs[i+1]
-
 		if int(keyRef) >= len(symbols) || int(valueRef) >= len(symbols) {
 			continue
 		}
-
-		key := symbols[keyRef]
-		value := symbols[valueRef]
-		labels[key] = value
+		labels[symbols[keyRef]] = symbols[valueRef]
 	}
-
 	return labels
-}
-
-// must marks a test as having a "MUST" RFC compliance level.
-// Tests marked with must() will fail on assertion failures.
-// DEPRECATED: To kill, use sendertest.
-func must(t *testing.T) *require.Assertions {
-	t.Helper()
-	t.Attr("rfcLevel", "MUST")
-	return require.New(t)
-}
-
-// should marks a test as having a "SHOULD" RFC compliance level.
-// DEPRECATED: To kill, use sendertest.
-func should(t *testing.T, condition bool, msg string) {
-	t.Helper()
-	t.Attr("rfcLevel", "SHOULD")
-	if !condition {
-		t.Errorf("⚠️  SHOULD level requirement not met (recommended): %s", msg)
-	}
-}
-
-// may marks a test as having a "MAY" RFC compliance level.
-// DEPRECATED: To kill, use sendertest.
-func may(t *testing.T, condition bool, msg string) {
-	t.Helper()
-	t.Attr("rfcLevel", "MAY")
-	if !condition {
-		t.Errorf("ℹ️  MAY level feature not present (optional): %s", msg)
-	}
-}
-
-// recommended marks a test as having an "RECOMMENDED" compliance level.
-// DEPRECATED: To kill, use sendertest.
-func recommended(t *testing.T, condition bool, msg string) {
-	t.Helper()
-	t.Attr("rfcLevel", "RECOMMENDED")
-	if !condition {
-		t.Errorf("🔧 RECOMMENDED not implemented (performance enhancement): %s", msg)
-	}
 }
 
 // isSorted checks if label names are sorted lexicographically.
@@ -355,140 +75,160 @@ func isSortedRW1(labels []writev1.Label) bool {
 	})
 }
 
-func TestIsSorted(t *testing.T) {
-	symbols := []string{"", "a", "c", "b", "x", "__name__"}
-	require.True(t, isSorted(symbols, []uint32{5, 1, 1, 1, 3, 1, 2, 1, 4, 1}))
-	require.False(t, isSorted(symbols, []uint32{5, 1, 1, 1, 2, 1, 3, 1, 4, 1}))
-
-	require.True(t, isSortedRW1([]writev1.Label{{Name: "__name__"}, {Name: "a"}, {Name: "b"}, {Name: "c"}}))
-	require.False(t, isSortedRW1([]writev1.Label{{Name: "__name__"}, {Name: "a"}, {Name: "x"}, {Name: "c"}}))
-	require.False(t, isSortedRW1([]writev1.Label{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "__name__"}}))
+type timeseriesResult struct {
+	TimeSeries *writev2.TimeSeries
+	Labels     map[string]string
+	Symbols    []string
 }
 
-// containsExemplars checks if the metrics string contains exemplar annotations.
-// Exemplars in OpenMetrics format are indicated by "# {" after a metric value.
-func containsExemplars(metrics string) bool {
-	return strings.Contains(metrics, "# {")
-}
+func flattenTimeseriesResult(t testing.TB, results []timeseriesResult) (ret timeseriesResult) {
+	require.NotEmpty(t, results)
 
-// TestCase represents a single test case for compliance testing.
-// DEPRECATED: To kill, use sendertest.
-type TestCase struct {
-	Name        string
-	Description string
-	RFCLevel    string
-	ScrapeData  string
-	Validator   func(*testing.T, *CapturedRequest)
-}
-
-// runTestCases is a helper that eliminates the common test table runner pattern.
-// DEPRECATED: To kill, use sendertest.
-func runTestCases(t *testing.T, tests []TestCase) {
-	for _, tt := range tests {
-		t.Run(tt.Name, func(t *testing.T) {
-			t.Parallel()
-			t.Attr("rfcLevel", tt.RFCLevel)
-			t.Attr("description", tt.Description)
-		})
+	var lbls map[string]string
+	for _, r := range results {
+		if lbls == nil {
+			lbls = r.Labels
+		} else {
+			require.Equal(t, lbls, r.Labels, "found two different series with the same name; expected same series")
+		}
+		if ret.TimeSeries == nil {
+			cp := *r.TimeSeries
+			cp.Samples = append([]writev2.Sample(nil), r.TimeSeries.Samples...)
+			cp.Histograms = append([]writev2.Histogram(nil), r.TimeSeries.Histograms...)
+			cp.Exemplars = append([]writev2.Exemplar(nil), r.TimeSeries.Exemplars...)
+			ret.TimeSeries = &cp
+			ret.Labels = r.Labels
+			ret.Symbols = r.Symbols
+		} else {
+			ret.TimeSeries.Samples = append(ret.TimeSeries.Samples, r.TimeSeries.Samples...)
+			ret.TimeSeries.Histograms = append(ret.TimeSeries.Histograms, r.TimeSeries.Histograms...)
+			ret.TimeSeries.Exemplars = append(ret.TimeSeries.Exemplars, r.TimeSeries.Exemplars...)
+		}
 	}
+	return ret
 }
 
 // findTimeseriesByMetricName finds a timeseries by metric name from a captured request.
-func findTimeseriesByMetricName(req *writev2.Request, metricName string) (*writev2.TimeSeries, map[string]string) {
+func findTimeseriesByMetricName(req *writev2.Request, metricName string) []timeseriesResult {
+	var results []timeseriesResult
 	for i := range req.Timeseries {
 		ts := &req.Timeseries[i]
 		labels := extractLabels(ts, req.Symbols)
 		if labels["__name__"] == metricName {
-			return ts, labels
+			results = append(results, timeseriesResult{TimeSeries: ts, Labels: labels, Symbols: req.Symbols})
 		}
 	}
-	return nil, nil
+	return results
 }
 
 // requireTimeseriesByMetricName finds a timeseries by metric name and fails the test if not found.
-func requireTimeseriesByMetricName(t *testing.T, req *writev2.Request, metricName string) (*writev2.TimeSeries, map[string]string) {
+func requireTimeseriesByMetricName(t *testing.T, req *writev2.Request, metricName string) []timeseriesResult {
 	t.Helper()
-	ts, labels := findTimeseriesByMetricName(req, metricName)
-	require.NotNil(t, ts, "Timeseries with metric name %q must be present", metricName)
-	return ts, labels
+	results := findTimeseriesByMetricName(req, metricName)
+	require.NotEmpty(t, results, "Timeseries with metric name %q must be present", metricName)
+	return results
 }
 
-// requireTimeseriesRW1ByMetricName finds a timeseries by metric name and fails the test if not found.
-func requireTimeseriesRW1ByMetricName(t *testing.T, req *writev1.WriteRequest, metricName string) *writev1.TimeSeries {
-	t.Helper()
+// findTimeseriesByMetricNameAcrossRequests finds timeseries by metric name across all captured requests.
+func findTimeseriesByMetricNameAcrossRequests(reqs []ReceiverRequest, metricName string) []timeseriesResult {
+	var results []timeseriesResult
+	for _, req := range reqs {
+		if req.RW2 == nil {
+			continue
+		}
+		results = append(results, findTimeseriesByMetricName(req.RW2, metricName)...)
+	}
+	return results
+}
 
-	for i := range req.Timeseries {
-		for _, l := range req.Timeseries[i].Labels {
-			if l.Name == "__name__" && l.Value == metricName {
-				return &req.Timeseries[i]
-			}
+// requireTimeseriesByMetricNameAcrossRequests finds a timeseries by metric name across all captured requests and fails the test if not found.
+func requireTimeseriesByMetricNameAcrossRequests(t *testing.T, reqs []ReceiverRequest, metricName string) []timeseriesResult {
+	t.Helper()
+	results := findTimeseriesByMetricNameAcrossRequests(reqs, metricName)
+	require.NotEmpty(t, results, "Timeseries with metric name %q must be present", metricName)
+	return results
+}
+
+// findHistogramData finds the first native histogram for a metric name in a request.
+func findHistogramData(req *writev2.Request, metricName string) *writev2.Histogram {
+	results := findTimeseriesByMetricName(req, metricName)
+	for _, r := range results {
+		if len(r.TimeSeries.Histograms) > 0 {
+			return &r.TimeSeries.Histograms[0]
 		}
 	}
-	t.Fatalf("Timeseries with metric name %q must be present", metricName)
 	return nil
 }
 
-// findHistogramData attempts to find histogram data in both classic and native formats.
-// Returns (classicFound, nativeTS) where:
-//   - classicFound: true if classic histogram metrics (_count, _sum, _bucket) are found
-//   - nativeTS: pointer to timeseries containing native histogram, or nil if not found
-func findHistogramData(req *writev2.Request, baseName string) (classicFound bool, nativeTS *writev2.TimeSeries) {
-	for i := range req.Timeseries {
-		ts := &req.Timeseries[i]
-		labels := extractLabels(ts, req.Symbols)
-		metricName := labels["__name__"]
-
-		// Check for classic histogram components.
-		if metricName == baseName+"_count" || metricName == baseName+"_sum" || metricName == baseName+"_bucket" {
-			classicFound = true
+// findHistogramDataAcrossRequests finds the first native histogram for a metric name across all captured requests.
+func findHistogramDataAcrossRequests(reqs []ReceiverRequest, metricName string) *writev2.Histogram {
+	for _, req := range reqs {
+		if req.RW2 == nil {
+			continue
 		}
-
-		// Check for native histogram format.
-		if metricName == baseName && len(ts.Histograms) > 0 {
-			nativeTS = ts
+		if h := findHistogramData(req.RW2, metricName); h != nil {
+			return h
 		}
 	}
-	return classicFound, nativeTS
+	return nil
 }
 
-// extractHistogramCount extracts count from either classic or native histogram format.
-// Returns (count, found) where found indicates if count was successfully extracted.
-func extractHistogramCount(req *writev2.Request, baseName string) (float64, bool) {
-	// Try classic format first.
-	ts, _ := findTimeseriesByMetricName(req, baseName+"_count")
-	if ts != nil && len(ts.Samples) > 0 {
-		return ts.Samples[0].Value, true
+// extractHistogramCount extracts the total observation count from a native histogram.
+func extractHistogramCount(h *writev2.Histogram) float64 {
+	switch c := h.Count.(type) {
+	case *writev2.Histogram_CountInt:
+		return float64(c.CountInt)
+	case *writev2.Histogram_CountFloat:
+		return c.CountFloat
+	default:
+		return 0
 	}
-
-	// Try native format.
-	ts, _ = findTimeseriesByMetricName(req, baseName)
-	if ts != nil && len(ts.Histograms) > 0 {
-		hist := ts.Histograms[0]
-		if hist.Count != nil {
-			if countInt, ok := hist.Count.(*writev2.Histogram_CountInt); ok {
-				return float64(countInt.CountInt), true
-			} else if countFloat, ok := hist.Count.(*writev2.Histogram_CountFloat); ok {
-				return countFloat.CountFloat, true
-			}
-		}
-	}
-
-	return 0, false
 }
 
-// extractHistogramSum extracts sum from either classic or native histogram format.
-func extractHistogramSum(req *writev2.Request, baseName string) (float64, bool) {
-	// Try classic format first.
-	ts, _ := findTimeseriesByMetricName(req, baseName+"_sum")
-	if ts != nil && len(ts.Samples) > 0 {
-		return ts.Samples[0].Value, true
+// metricFamiliesToProtobuf serializes MetricFamily proto messages using length-delimited encoding
+// for the PrometheusProto exposition format.
+func metricFamiliesToProtobuf(families []dto.MetricFamily) string {
+	var buf bytes.Buffer
+	var varintBuf [binary.MaxVarintLen64]byte
+	for i := range families {
+		data, err := families[i].Marshal()
+		if err != nil {
+			panic(err)
+		}
+		n := binary.PutUvarint(varintBuf[:], uint64(len(data)))
+		buf.Write(varintBuf[:n])
+		buf.Write(data)
+	}
+	return buf.String()
+}
+
+// withCreatedTimestamp sets the created/start timestamp (field 15) on h to ts and returns h.
+func withCreatedTimestamp(h *dto.Histogram, ts time.Time) *dto.Histogram {
+	// Field 15 (wire type 2: length-delimited) in dto.Histogram is created_timestamp/start_timestamp
+	// (google.protobuf.Timestamp: field 1 varint seconds, field 2 varint nanos). Unmarshaling directly into h
+	// merges field 15 without referencing the field by name (renamed from CreatedTimestamp to StartTimestamp)
+	// or importing the indirect github.com/gogo/protobuf/types package.
+	var tsBuf [binary.MaxVarintLen64 * 3]byte
+	n := 0
+	tsBuf[n] = 1 << 3
+	n++
+	n += binary.PutUvarint(tsBuf[n:], uint64(ts.Unix()))
+	if nanos := ts.Nanosecond(); nanos != 0 {
+		tsBuf[n] = 2 << 3
+		n++
+		n += binary.PutUvarint(tsBuf[n:], uint64(nanos))
 	}
 
-	// Try native format.
-	ts, _ = findTimeseriesByMetricName(req, baseName)
-	if ts != nil && len(ts.Histograms) > 0 {
-		return ts.Histograms[0].Sum, true
-	}
+	var msgBuf [binary.MaxVarintLen64 * 4]byte
+	m := 0
+	msgBuf[m] = (15 << 3) | 2
+	m++
+	m += binary.PutUvarint(msgBuf[m:], uint64(n))
+	copy(msgBuf[m:], tsBuf[:n])
+	m += n
 
-	return 0, false
+	if err := h.Unmarshal(msgBuf[:m]); err != nil {
+		panic(err)
+	}
+	return h
 }

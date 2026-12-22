@@ -12,9 +12,9 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/jsonschema/v6"
 	"github.com/pb33f/libopenapi/datamodel/high/base"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v4"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
@@ -206,6 +206,7 @@ func ValidateRequestSchema(input *ValidateRequestSchemaInput) (bool, []*liberror
 			schFlatErrs := helpers.FlattenSchemaOutputErrors(jk.DetailedOutput())
 
 			renderedNode, resourceNodes := schema_validation.DiagnosticLocationNodes(renderedSchema, cachedNode, resourceNodes)
+			var fallbackReferenceObject string
 			for q := range schFlatErrs {
 				er := schFlatErrs[q]
 
@@ -240,7 +241,10 @@ func ValidateRequestSchema(input *ValidateRequestSchemaInput) (bool, []*liberror
 						}
 					}
 					if referenceObject == "" {
-						referenceObject = string(requestBody)
+						if fallbackReferenceObject == "" {
+							fallbackReferenceObject = string(requestBody)
+						}
+						referenceObject = fallbackReferenceObject
 					}
 
 					errMsg := er.Error.Kind.LocalizedString(message.NewPrinter(language.Tag{}))

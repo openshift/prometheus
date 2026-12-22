@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/jsonschema/v6"
 	"github.com/pb33f/libopenapi/datamodel/high/base"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v4"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
@@ -244,6 +244,7 @@ func ValidateResponseSchema(input *ValidateResponseSchemaInput) (bool, []*liberr
 				_ = yaml.Unmarshal(renderedSchema, renderedNode)
 			}
 
+			var fallbackReferenceObject string
 			for q := range schFlatErrs {
 				er := schFlatErrs[q]
 
@@ -276,7 +277,10 @@ func ValidateResponseSchema(input *ValidateResponseSchemaInput) (bool, []*liberr
 						}
 					}
 					if referenceObject == "" {
-						referenceObject = string(responseBody)
+						if fallbackReferenceObject == "" {
+							fallbackReferenceObject = string(responseBody)
+						}
+						referenceObject = fallbackReferenceObject
 					}
 
 					violation := &liberrors.SchemaValidationFailure{

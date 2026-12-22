@@ -58,8 +58,50 @@ type UpdateDistributionInput struct {
 	// [GetCertificates]: https://docs.aws.amazon.com/lightsail/2016-11-28/api-reference/API_GetCertificates.html
 	CertificateName *string
 
+	// An array of objects that describe the custom error responses for the
+	// distribution. With a custom error response, you can specify the page to return
+	// when the origin responds with a given HTTP error code. You can also specify the
+	// HTTP status code to send to the viewer.
+	CustomErrorResponses []types.DistributionCustomErrorResponse
+
 	// An object that describes the default cache behavior for the distribution.
 	DefaultCacheBehavior *types.CacheBehavior
+
+	// The object (for example, index.html ) that the distribution returns when a
+	// viewer requests the root URL of the distribution ( / ) instead of a specific
+	// object. The object that you specify must be available from the origin.
+	DefaultRootObject *string
+
+	// Specifies whether to enable private origin access for the distribution. With
+	// private origin access, the distribution can serve objects that aren't publicly
+	// accessible from a Lightsail bucket.
+	//
+	// Lightsail grants the distribution permission to read the bucket's objects.
+	// Enabling private origin access doesn't change the bucket's access settings, and
+	// you can still retrieve publicly accessible objects directly from the bucket's
+	// endpoint.
+	//
+	// When you include this parameter, you must also include the origin parameter
+	// with the resource name, even if the origin is not changing.
+	//
+	// You can enable private origin access only when the distribution's origin is a
+	// Lightsail bucket. If the origin is another resource type, the request fails.
+	EnablePrivateOriginAccess *bool
+
+	// Specifies whether to enable Web Application Firewall (WAF) for the
+	// distribution. WAF inspects viewer requests and blocks requests that match the
+	// WAF rule groups that you enable.
+	//
+	// When you enable WAF without specifying the wafRules parameter, the distribution
+	// has no WAF rule groups enabled and doesn't block any requests.
+	//
+	// WAF is available only for distributions that use the medium_1_0 or large_1_0
+	// bundle.
+	//
+	// Setting this parameter to false disables WAF for the distribution and removes
+	// its WAF rule groups. You must enable the WAF rule groups again if you enable WAF
+	// again.
+	EnableWaf *bool
 
 	// Indicates whether to enable the distribution.
 	IsEnabled *bool
@@ -81,6 +123,31 @@ type UpdateDistributionInput struct {
 	// certificate that's attached to the distribution.
 	ViewerMinimumTlsProtocolVersion types.ViewerMinimumTlsProtocolVersionEnum
 
+	// An array of objects that describe the WAF rule groups to enable for the
+	// distribution.
+	//
+	// The array that you specify replaces the existing WAF rule groups of the
+	// distribution. To keep a WAF rule group enabled, include it in the array. To
+	// disable all WAF rule groups, specify an empty array.
+	//
+	// You can specify this parameter only when WAF is enabled for the distribution.
+	//
+	// The WAF rule groups that you can specify depend on the bundle of the
+	// distribution:
+	//
+	//   - medium_1_0 – Supports the AWSManagedRulesCommonRuleSet ,
+	//   AWSManagedRulesKnownBadInputsRuleSet , and AWSManagedRulesAnonymousIpList rule
+	//   groups.
+	//
+	//   - large_1_0 – Supports the rule groups for medium_1_0 , plus
+	//   AWSManagedRulesAdminProtectionRuleSet , AWSManagedRulesSQLiRuleSet ,
+	//   AWSManagedRulesLinuxRuleSet , AWSManagedRulesUnixRuleSet ,
+	//   AWSManagedRulesWindowsRuleSet , AWSManagedRulesPHPRuleSet ,
+	//   AWSManagedRulesWordPressRuleSet , AWSManagedRulesAmazonIpReputationList ,
+	//   AWSManagedRulesATPRuleSet , AWSManagedRulesACFPRuleSet , and
+	//   AWSManagedRulesBotControlRuleSet rule groups.
+	WafRules []types.WafRule
+
 	noSmithyDocumentSerde
 }
 
@@ -96,17 +163,31 @@ func (v *UpdateDistributionInput) SerializeMembers(s smithy.ShapeSerializer) {
 		v.CacheBehaviorSettings.SerializeMembers(s)
 		s.CloseStruct()
 	}
-	serializeCacheBehaviorList(s, schemas.UpdateDistributionRequest_cacheBehaviors, v.CacheBehaviors)
+	if v.CacheBehaviors != nil {
+		serializeCacheBehaviorList(s, schemas.UpdateDistributionRequest_cacheBehaviors, v.CacheBehaviors)
+	}
 	if v.CertificateName != nil {
 		s.WriteString(schemas.UpdateDistributionRequest_certificateName, *v.CertificateName)
+	}
+	if v.CustomErrorResponses != nil {
+		serializeDistributionCustomErrorResponseList(s, schemas.UpdateDistributionRequest_customErrorResponses, v.CustomErrorResponses)
 	}
 	if v.DefaultCacheBehavior != nil {
 		s.WriteStruct(schemas.UpdateDistributionRequest_defaultCacheBehavior)
 		v.DefaultCacheBehavior.SerializeMembers(s)
 		s.CloseStruct()
 	}
+	if v.DefaultRootObject != nil {
+		s.WriteString(schemas.UpdateDistributionRequest_defaultRootObject, *v.DefaultRootObject)
+	}
 	if v.DistributionName != nil {
 		s.WriteString(schemas.UpdateDistributionRequest_distributionName, *v.DistributionName)
+	}
+	if v.EnablePrivateOriginAccess != nil {
+		s.WriteBool(schemas.UpdateDistributionRequest_enablePrivateOriginAccess, *v.EnablePrivateOriginAccess)
+	}
+	if v.EnableWaf != nil {
+		s.WriteBool(schemas.UpdateDistributionRequest_enableWaf, *v.EnableWaf)
 	}
 	if v.IsEnabled != nil {
 		s.WriteBool(schemas.UpdateDistributionRequest_isEnabled, *v.IsEnabled)
@@ -121,6 +202,9 @@ func (v *UpdateDistributionInput) SerializeMembers(s smithy.ShapeSerializer) {
 	}
 	if v.ViewerMinimumTlsProtocolVersion != "" {
 		s.WriteString(schemas.UpdateDistributionRequest_viewerMinimumTlsProtocolVersion, string(v.ViewerMinimumTlsProtocolVersion))
+	}
+	if v.WafRules != nil {
+		serializeWafRuleList(s, schemas.UpdateDistributionRequest_wafRules, v.WafRules)
 	}
 }
 

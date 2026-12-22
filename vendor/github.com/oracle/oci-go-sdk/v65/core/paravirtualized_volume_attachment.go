@@ -11,6 +11,9 @@
 // Block Volume (https://docs.oracle.com/iaas/Content/Block/Concepts/overview.htm) services.
 // The required permissions are documented in the
 // Details for the Core Services (https://docs.oracle.com/iaas/Content/Identity/Reference/corepolicyreference.htm) article.
+// The Core Services API provides both IPv4-only and dual-stack (IPv4 and IPv6) endpoints. By default, OCI-published SDKs and the CLI use IPv4-only endpoints.
+// Use a dual-stack endpoint to connect over IPv6 while retaining IPv4 compatibility.
+// Dual-stack endpoints use the following format: https://{service}.{region}.ds.oci.{secondLevelDomain}.
 //
 
 package core
@@ -61,8 +64,11 @@ type ParavirtualizedVolumeAttachment struct {
 	// be attached in shareable mode. Defaults to false if not specified.
 	IsShareable *bool `mandatory:"false" json:"isShareable"`
 
-	// Whether in-transit encryption for the data volume's paravirtualized attachment is enabled or not.
+	// Deprecated. Use `isEncryptionInTransitEnabled` instead.
 	IsPvEncryptionInTransitEnabled *bool `mandatory:"false" json:"isPvEncryptionInTransitEnabled"`
+
+	// Whether in-transit encryption for the data volume's attachment is enabled or not.
+	IsEncryptionInTransitEnabled *bool `mandatory:"false" json:"isEncryptionInTransitEnabled"`
 
 	// Whether the Iscsi or Paravirtualized attachment is multipath or not, it is not applicable to NVMe attachment.
 	IsMultipath *bool `mandatory:"false" json:"isMultipath"`
@@ -137,6 +143,11 @@ func (m ParavirtualizedVolumeAttachment) GetVolumeId() *string {
 // GetIsPvEncryptionInTransitEnabled returns IsPvEncryptionInTransitEnabled
 func (m ParavirtualizedVolumeAttachment) GetIsPvEncryptionInTransitEnabled() *bool {
 	return m.IsPvEncryptionInTransitEnabled
+}
+
+// GetIsEncryptionInTransitEnabled returns IsEncryptionInTransitEnabled
+func (m ParavirtualizedVolumeAttachment) GetIsEncryptionInTransitEnabled() *bool {
+	return m.IsEncryptionInTransitEnabled
 }
 
 // GetIsMultipath returns IsMultipath

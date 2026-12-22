@@ -11,6 +11,9 @@
 // Block Volume (https://docs.oracle.com/iaas/Content/Block/Concepts/overview.htm) services.
 // The required permissions are documented in the
 // Details for the Core Services (https://docs.oracle.com/iaas/Content/Identity/Reference/corepolicyreference.htm) article.
+// The Core Services API provides both IPv4-only and dual-stack (IPv4 and IPv6) endpoints. By default, OCI-published SDKs and the CLI use IPv4-only endpoints.
+// Use a dual-stack endpoint to connect over IPv6 while retaining IPv4 compatibility.
+// Dual-stack endpoints use the following format: https://{service}.{region}.ds.oci.{secondLevelDomain}.
 //
 
 package core
@@ -320,6 +323,7 @@ type InstanceMaintenanceEventLifecycleStateEnum string
 // Set of constants representing the allowable values for InstanceMaintenanceEventLifecycleStateEnum
 const (
 	InstanceMaintenanceEventLifecycleStateScheduled  InstanceMaintenanceEventLifecycleStateEnum = "SCHEDULED"
+	InstanceMaintenanceEventLifecycleStateQueued     InstanceMaintenanceEventLifecycleStateEnum = "QUEUED"
 	InstanceMaintenanceEventLifecycleStateStarted    InstanceMaintenanceEventLifecycleStateEnum = "STARTED"
 	InstanceMaintenanceEventLifecycleStateProcessing InstanceMaintenanceEventLifecycleStateEnum = "PROCESSING"
 	InstanceMaintenanceEventLifecycleStateSucceeded  InstanceMaintenanceEventLifecycleStateEnum = "SUCCEEDED"
@@ -329,6 +333,7 @@ const (
 
 var mappingInstanceMaintenanceEventLifecycleStateEnum = map[string]InstanceMaintenanceEventLifecycleStateEnum{
 	"SCHEDULED":  InstanceMaintenanceEventLifecycleStateScheduled,
+	"QUEUED":     InstanceMaintenanceEventLifecycleStateQueued,
 	"STARTED":    InstanceMaintenanceEventLifecycleStateStarted,
 	"PROCESSING": InstanceMaintenanceEventLifecycleStateProcessing,
 	"SUCCEEDED":  InstanceMaintenanceEventLifecycleStateSucceeded,
@@ -338,6 +343,7 @@ var mappingInstanceMaintenanceEventLifecycleStateEnum = map[string]InstanceMaint
 
 var mappingInstanceMaintenanceEventLifecycleStateEnumLowerCase = map[string]InstanceMaintenanceEventLifecycleStateEnum{
 	"scheduled":  InstanceMaintenanceEventLifecycleStateScheduled,
+	"queued":     InstanceMaintenanceEventLifecycleStateQueued,
 	"started":    InstanceMaintenanceEventLifecycleStateStarted,
 	"processing": InstanceMaintenanceEventLifecycleStateProcessing,
 	"succeeded":  InstanceMaintenanceEventLifecycleStateSucceeded,
@@ -358,6 +364,7 @@ func GetInstanceMaintenanceEventLifecycleStateEnumValues() []InstanceMaintenance
 func GetInstanceMaintenanceEventLifecycleStateEnumStringValues() []string {
 	return []string{
 		"SCHEDULED",
+		"QUEUED",
 		"STARTED",
 		"PROCESSING",
 		"SUCCEEDED",

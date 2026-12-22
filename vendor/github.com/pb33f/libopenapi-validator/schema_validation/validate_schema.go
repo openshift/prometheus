@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/jsonschema/v6"
 	"github.com/pb33f/libopenapi/datamodel/high/base"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v4"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
@@ -258,6 +258,8 @@ func extractBasicErrors(schFlatErrs []jsonschema.OutputUnit,
 	propertyInfo := extractPropertyNameFromError(jk)
 
 	rootNode, resourceNodes := DiagnosticLocationNodes(renderedSchema, renderedNode, resourceNodes)
+	var fallbackReferenceObject string
+	referenceSchema := string(renderedSchema)
 
 	for q := range schFlatErrs {
 		er := schFlatErrs[q]
@@ -292,7 +294,10 @@ func extractBasicErrors(schFlatErrs []jsonschema.OutputUnit,
 				}
 			}
 			if referenceObject == "" {
-				referenceObject = string(payload)
+				if fallbackReferenceObject == "" {
+					fallbackReferenceObject = string(payload)
+				}
+				referenceObject = fallbackReferenceObject
 			}
 
 			violation := &liberrors.SchemaValidationFailure{
@@ -301,7 +306,7 @@ func extractBasicErrors(schFlatErrs []jsonschema.OutputUnit,
 				FieldPath:               helpers.ExtractJSONPathFromStringLocation(er.InstanceLocation),
 				InstancePath:            helpers.ConvertStringLocationToPathSegments(er.InstanceLocation),
 				KeywordLocation:         er.KeywordLocation,
-				ReferenceSchema:         string(renderedSchema),
+				ReferenceSchema:         referenceSchema,
 				ReferenceObject:         referenceObject,
 				OriginalJsonSchemaError: jk,
 			}
