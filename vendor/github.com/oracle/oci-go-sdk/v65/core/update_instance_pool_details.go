@@ -11,6 +11,9 @@
 // Block Volume (https://docs.oracle.com/iaas/Content/Block/Concepts/overview.htm) services.
 // The required permissions are documented in the
 // Details for the Core Services (https://docs.oracle.com/iaas/Content/Identity/Reference/corepolicyreference.htm) article.
+// The Core Services API provides both IPv4-only and dual-stack (IPv4 and IPv6) endpoints. By default, OCI-published SDKs and the CLI use IPv4-only endpoints.
+// Use a dual-stack endpoint to connect over IPv6 while retaining IPv4 compatibility.
+// Dual-stack endpoints use the following format: https://{service}.{region}.ds.oci.{secondLevelDomain}.
 //
 
 package core
@@ -22,6 +25,12 @@ import (
 )
 
 // UpdateInstancePoolDetails The data to update an instance pool.
+// If `instanceMaintenancePolicy` is omitted, the stored maintenance policy remains unchanged.
+// A non-null `instanceMaintenancePolicy` replaces the stored policy as a whole, and `null`
+// clears it.
+// If `overridePolicy` is omitted, the stored launch override policy remains unchanged.
+// A non-null `overridePolicy` replaces the stored policy as a whole, and `null`
+// clears it for future launches.
 type UpdateInstancePoolDetails struct {
 
 	// Defined tags for this resource. Each key is predefined and scoped to a
@@ -56,6 +65,8 @@ type UpdateInstancePoolDetails struct {
 	// operation.
 	Size *int `mandatory:"false" json:"size"`
 
+	OverridePolicy *InstancePoolLaunchOverridePolicy `mandatory:"false" json:"overridePolicy"`
+
 	// A user-friendly formatter for the instance pool's instances. Instance displaynames follow the format.
 	// The formatter does not retroactively change instance's displaynames, only instance displaynames in the future follow the format
 	InstanceDisplayNameFormatter *string `mandatory:"false" json:"instanceDisplayNameFormatter"`
@@ -65,6 +76,8 @@ type UpdateInstancePoolDetails struct {
 	InstanceHostnameFormatter *string `mandatory:"false" json:"instanceHostnameFormatter"`
 
 	LifecycleManagement *InstancePoolLifecycleManagementDetails `mandatory:"false" json:"lifecycleManagement"`
+
+	InstanceMaintenancePolicy *InstancePoolMaintenancePolicyDetails `mandatory:"false" json:"instanceMaintenancePolicy"`
 }
 
 func (m UpdateInstancePoolDetails) String() string {

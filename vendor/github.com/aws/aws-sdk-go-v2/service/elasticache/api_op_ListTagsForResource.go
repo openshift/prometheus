@@ -4,17 +4,18 @@ package elasticache
 
 import (
 	"context"
+	"github.com/aws/aws-sdk-go-v2/service/elasticache/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/elasticache/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
 )
 
 // Lists all tags currently on a named resource.
 //
 // A tag is a key-value pair where the key and value are case-sensitive. You can
-// use tags to categorize and track all your ElastiCache resources, with the
-// exception of global replication group. When you add or remove tags on
-// replication groups, those actions will be replicated to all nodes in the
-// replication group. For more information, see [Resource-level permissions].
+// use tags to categorize and track all your ElastiCache resources. When you add or
+// remove tags on replication groups, those actions will be replicated to all nodes
+// in the replication group. For more information, see [Resource-level permissions].
 //
 // If the cluster is not in the available state, ListTagsForResource returns an
 // error.
@@ -52,6 +53,18 @@ type ListTagsForResourceInput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *ListTagsForResourceInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.ListTagsForResourceMessage)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *ListTagsForResourceInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.ResourceName != nil {
+		s.WriteString(schemas.ListTagsForResourceMessage_ResourceName, *v.ResourceName)
+	}
+}
+
 // Represents the output from the AddTagsToResource , ListTagsForResource , and
 // RemoveTagsFromResource operations.
 type ListTagsForResourceOutput struct {
@@ -65,13 +78,31 @@ type ListTagsForResourceOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *ListTagsForResourceOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.TagListMessage)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *ListTagsForResourceOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.TagList != nil {
+		serializeTagList(s, schemas.TagListMessage_TagList, v.TagList)
+	}
+}
+func (v *ListTagsForResourceOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.TagListMessage, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.TagListMessage_TagList:
+			return deserializeTagList(d, schemas.TagListMessage_TagList, &v.TagList)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationListTagsForResourceMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	err = stack.Serialize.Add(&awsAwsquery_serializeOpListTagsForResource{}, middleware.After)
-	if err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.ListTagsForResource, schemas.ListTagsForResourceMessage, schemas.TagListMessage)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Deserialize.Add(&awsAwsquery_deserializeOpListTagsForResource{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.ListTagsForResource, schemas.ListTagsForResourceMessage, schemas.TagListMessage), output: &ListTagsForResourceOutput{}}, middleware.After); err != nil {
 		return err
 	}
 

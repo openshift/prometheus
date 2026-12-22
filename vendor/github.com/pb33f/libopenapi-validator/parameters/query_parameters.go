@@ -61,26 +61,31 @@ func (v *paramValidator) ValidateQueryParamsWithPathItem(request *http.Request, 
 		}
 	}
 
+	rawQueryValues := helpers.ExtractRawQueryValues(request.URL.RawQuery)
+
 	for qKey, qVal := range request.URL.Query() {
 		// check if the query key exactly matches a spec parameter name (e.g., "match[]")
 		// if so, store it literally without deepObject stripping
 		if specParamNames[qKey] {
 			queryParams[qKey] = append(queryParams[qKey], &helpers.QueryParam{
-				Key:    qKey,
-				Values: qVal,
+				Key:       qKey,
+				Values:    qVal,
+				RawValues: rawQueryValues[qKey],
 			})
 		} else if stripped, propertyPath, ok := helpers.ParseDeepObjectKey(qKey); ok {
 			// check if the param is encoded as a property / deepObject
 			queryParams[stripped] = append(queryParams[stripped], &helpers.QueryParam{
 				Key:          stripped,
 				Values:       qVal,
+				RawValues:    rawQueryValues[qKey],
 				Property:     propertyPath[0],
 				PropertyPath: propertyPath,
 			})
 		} else {
 			queryParams[qKey] = append(queryParams[qKey], &helpers.QueryParam{
-				Key:    qKey,
-				Values: qVal,
+				Key:       qKey,
+				Values:    qVal,
+				RawValues: rawQueryValues[qKey],
 			})
 		}
 	}
@@ -126,14 +131,20 @@ doneLooking:
 					pType := sch.Type
 
 					// for each param, check each type
-					for _, ef := range fp.Values {
+					for efIdx, ef := range fp.Values {
 
 						// check allowReserved values. If this is set to true, then we can allow the
 						// following characters
 						//  :/?#[]@!$&'()*+,;=
 						// to be present as they are, without being URLEncoded.
 						if !params[p].AllowReserved {
-							if rxRxp.MatchString(ef) && params[p].IsExploded() {
+							// check the raw value: a percent-encoded reserved character is compliant,
+							// only a literal one violates allowReserved. '+' reads as space (form encoding).
+							checkValue := ef
+							if efIdx < len(fp.RawValues) {
+								checkValue = strings.ReplaceAll(fp.RawValues[efIdx], "+", " ")
+							}
+							if rxRxp.MatchString(checkValue) && params[p].IsExploded() {
 								validationErrors = append(validationErrors,
 									errors.IncorrectReservedValues(params[p], ef, sch, pathValue, operation, renderedSchema))
 							}
@@ -144,7 +155,7 @@ doneLooking:
 							case helpers.String:
 								validationErrors = append(validationErrors, v.validateSimpleParam(sch, ef, ef, params[p], pathValue, operation, renderedSchema)...)
 							case helpers.Integer:
-								efF, err := strconv.ParseInt(ef, 10, 64)
+								efF, err := helpers.ParseInteger(ef)
 								if err != nil {
 									validationErrors = append(validationErrors,
 										errors.InvalidQueryParamInteger(params[p], ef, sch, pathValue, operation, renderedSchema))
@@ -152,7 +163,7 @@ doneLooking:
 								}
 								validationErrors = append(validationErrors, v.validateSimpleParam(sch, ef, efF, params[p], pathValue, operation, renderedSchema)...)
 							case helpers.Number:
-								efF, err := strconv.ParseFloat(ef, 64)
+								efF, err := helpers.ParseNumber(ef)
 								if err != nil {
 									validationErrors = append(validationErrors,
 										errors.InvalidQueryParamNumber(params[p], ef, sch, pathValue, operation, renderedSchema))
@@ -197,9 +208,18 @@ doneLooking:
 									}
 								}
 
+								// A nil map read is safe. A missing key or a non-map value
+								// makes this assertion false.
+								objMap, ok := encodedObj[params[p].Name].(map[string]interface{})
+								if !ok {
+									validationErrors = append(validationErrors,
+										errors.QueryParameterCannotBeDecoded(params[p], ef, sch, pathValue, operation, renderedSchema))
+									break skipValues
+								}
+
 								numErrors := len(validationErrors)
 								validationErrors = append(validationErrors,
-									ValidateParameterSchema(sch, encodedObj[params[p].Name].(map[string]interface{}),
+									ValidateParameterSchema(sch, objMap,
 										ef,
 										"Query parameter",
 										"The query parameter",
@@ -298,7 +318,7 @@ func (v *paramValidator) validateSimpleParam(sch *base.Schema, rawParam string, 
 	if sch.Enum != nil {
 		matchFound := false
 		for _, enumVal := range sch.Enum {
-			if strings.TrimSpace(rawParam) == fmt.Sprint(enumVal.Value) {
+			if enumValueMatches(rawParam, parsedParam, enumVal.Value) {
 				matchFound = true
 				break
 			}

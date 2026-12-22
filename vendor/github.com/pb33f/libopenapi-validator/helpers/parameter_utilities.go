@@ -6,6 +6,7 @@ package helpers
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,8 +22,32 @@ import (
 type QueryParam struct {
 	Key          string
 	Values       []string
+	RawValues    []string // values as sent on the wire, index-aligned with Values
 	Property     string
 	PropertyPath []string
+}
+
+// ExtractRawQueryValues parses a URL's RawQuery into a map of decoded key to raw
+// (still percent-encoded) values, index-aligned per key with request.URL.Query().
+func ExtractRawQueryValues(rawQuery string) map[string][]string {
+	rawValues := make(map[string][]string)
+	for rawQuery != "" {
+		var segment string
+		segment, rawQuery, _ = strings.Cut(rawQuery, "&")
+		if segment == "" || strings.Contains(segment, ";") {
+			continue
+		}
+		rawKey, rawValue, _ := strings.Cut(segment, "=")
+		key, err := url.QueryUnescape(rawKey)
+		if err != nil {
+			continue
+		}
+		if _, err = url.QueryUnescape(rawValue); err != nil {
+			continue
+		}
+		rawValues[key] = append(rawValues[key], rawValue)
+	}
+	return rawValues
 }
 
 // ExtractParamsForOperation will extract the parameters for the operation based on the request method.
@@ -180,13 +205,11 @@ func cast(v string) any {
 		b, _ := strconv.ParseBool(v)
 		return b
 	}
-	if i, err := strconv.ParseFloat(v, 64); err == nil {
-		// check if this is an int or not
-		if !strings.Contains(v, Period) {
-			iv, _ := strconv.ParseInt(v, 10, 64)
-			return iv
-		}
+	if i, err := strconv.ParseInt(v, 10, 64); err == nil {
 		return i
+	}
+	if f, err := ParseNumber(v); err == nil {
+		return f
 	}
 	return v
 }

@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/datamodel/low/base"
 	v2 "github.com/pb33f/libopenapi/datamodel/low/v2"
 	v3 "github.com/pb33f/libopenapi/datamodel/low/v3"
-	"go.yaml.in/yaml/v4"
 )
 
 // OperationChanges represent changes made between two Swagger or OpenAPI Operation objects.
@@ -159,7 +159,7 @@ func addSharedOperationProperties(left, right low.SharedOperations, changes *[]*
 }
 
 // check shared objects
-func compareSharedOperationObjects(l, r low.SharedOperations, changes *[]*Change, opChanges *OperationChanges) {
+func (d documentComparison) compareSharedOperationObjects(l, r low.SharedOperations, changes *[]*Change, opChanges *OperationChanges) {
 	// external docs
 	if !l.GetExternalDocs().IsEmpty() && !r.GetExternalDocs().IsEmpty() {
 		lExtDoc := l.GetExternalDocs().Value.(*base.ExternalDoc)
@@ -181,7 +181,7 @@ func compareSharedOperationObjects(l, r low.SharedOperations, changes *[]*Change
 
 	// responses
 	if !l.GetResponses().IsEmpty() && !r.GetResponses().IsEmpty() {
-		opChanges.ResponsesChanges = CompareResponses(l.GetResponses().Value, r.GetResponses().Value)
+		opChanges.ResponsesChanges = d.compareResponses(l.GetResponses().Value, r.GetResponses().Value)
 	}
 	if l.GetResponses().IsEmpty() && !r.GetResponses().IsEmpty() {
 		CreateChange(changes, PropertyAdded, v3.ResponsesLabel,
@@ -198,6 +198,10 @@ func compareSharedOperationObjects(l, r low.SharedOperations, changes *[]*Change
 // CompareOperations compares a left and right Swagger or OpenAPI Operation object. If changes are found, returns
 // a pointer to an OperationChanges instance, or nil if nothing is found.
 func CompareOperations(l, r any) *OperationChanges {
+	return documentComparison{}.compareOperations(l, r)
+}
+
+func (d documentComparison) compareOperations(l, r any) *OperationChanges {
 	var changes []*Change
 	var props []*PropertyCheck
 
@@ -217,7 +221,7 @@ func CompareOperations(l, r any) *OperationChanges {
 
 		props = append(props, addSharedOperationProperties(lOperation, rOperation, &changes)...)
 
-		compareSharedOperationObjects(lOperation, rOperation, &changes, oc)
+		d.compareSharedOperationObjects(lOperation, rOperation, &changes, oc)
 
 		// parameters
 		lParamsUntyped := lOperation.GetParameters()
@@ -246,7 +250,7 @@ func CompareOperations(l, r any) *OperationChanges {
 			for n := range lv {
 				if _, ok := rv[n]; ok {
 					if !low.AreEqual(lv[n], rv[n]) {
-						ch := CompareParameters(lv[n], rv[n])
+						ch := d.compareParameters(lv[n], rv[n])
 						if ch != nil {
 							// Preserve reference information if this parameter is a $ref
 							PreserveParameterReference(lRefs, rRefs, n, ch)
@@ -326,7 +330,7 @@ func CompareOperations(l, r any) *OperationChanges {
 		}
 
 		props = append(props, addSharedOperationProperties(lOperation, rOperation, &changes)...)
-		compareSharedOperationObjects(lOperation, rOperation, &changes, oc)
+		d.compareSharedOperationObjects(lOperation, rOperation, &changes, oc)
 
 		// parameters
 		lParamsUntyped := lOperation.GetParameters()
@@ -355,7 +359,7 @@ func CompareOperations(l, r any) *OperationChanges {
 			for n := range lv {
 				if _, ok := rv[n]; ok {
 					if !low.AreEqual(lv[n], rv[n]) {
-						ch := CompareParameters(lv[n], rv[n])
+						ch := d.compareParameters(lv[n], rv[n])
 						if ch != nil {
 							// Preserve reference information if this parameter is a $ref
 							PreserveParameterReference(lRefs, rRefs, n, ch)
@@ -415,7 +419,7 @@ func CompareOperations(l, r any) *OperationChanges {
 		// request body
 		if !lOperation.RequestBody.IsEmpty() && !rOperation.RequestBody.IsEmpty() {
 			if !low.AreEqual(lOperation.RequestBody.Value, rOperation.RequestBody.Value) {
-				oc.RequestBodyChanges = CompareRequestBodies(lOperation.RequestBody.Value, rOperation.RequestBody.Value)
+				oc.RequestBodyChanges = d.compareRequestBodies(lOperation.RequestBody.Value, rOperation.RequestBody.Value)
 			}
 		}
 		if !lOperation.RequestBody.IsEmpty() && rOperation.RequestBody.IsEmpty() {
@@ -483,9 +487,8 @@ func checkServers(lServers, rServers low.NodeReference[[]low.ValueReference[*v3.
 				}
 				continue
 			}
-			lv[k].ValueNode.Value = lv[k].Value.URL.Value
 			CreateChange(&changes, ObjectRemoved, v3.ServersLabel,
-				lv[k].ValueNode, nil, BreakingRemoved(component, property), lv[k].Value,
+				keyedValueNode(lv[k].ValueNode, lv[k].Value.URL.Value), nil, BreakingRemoved(component, property), lv[k].Value,
 				nil)
 			sc := new(ServerChanges)
 			sc.PropertyChanges = NewPropertyChanges(changes)
@@ -497,9 +500,8 @@ func checkServers(lServers, rServers low.NodeReference[[]low.ValueReference[*v3.
 			if _, ok := lv[k]; !ok {
 
 				var changes []*Change
-				rv[k].ValueNode.Value = rv[k].Value.URL.Value
 				CreateChange(&changes, ObjectAdded, v3.ServersLabel,
-					nil, rv[k].ValueNode, BreakingAdded(component, property), nil,
+					nil, keyedValueNode(rv[k].ValueNode, rv[k].Value.URL.Value), BreakingAdded(component, property), nil,
 					rv[k].Value)
 
 				sc := new(ServerChanges)

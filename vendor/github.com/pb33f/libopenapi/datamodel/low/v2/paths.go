@@ -5,15 +5,16 @@ package v2
 
 import (
 	"context"
+	"fmt"
 	"hash/maphash"
 	"sync"
 
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
-	"go.yaml.in/yaml/v4"
 )
 
 // Paths represents a low-level Swagger / OpenAPI Paths object.
@@ -57,8 +58,7 @@ func (p *Paths) FindExtension(ext string) *low.ValueReference[*yaml.Node] {
 
 // Build will extract extensions and paths from node.
 func (p *Paths) Build(ctx context.Context, _, root *yaml.Node, idx *index.SpecIndex) error {
-	root = utils.NodeAlias(root)
-	utils.CheckForMergeNodes(root)
+	root = utils.ResolveMergeNodes(root)
 	p.Extensions = low.ExtractExtensions(root)
 
 	// Translate YAML nodes to pathsMap using `TranslatePipeline`.
@@ -126,11 +126,24 @@ func (p *Paths) Build(ctx context.Context, _, root *yaml.Node, idx *index.SpecIn
 	translateFunc := func(value buildInput) (pathBuildResult, error) {
 		pNode := value.pathNode
 		cNode := value.currentNode
+		pathCtx, pathIdx := ctx, idx
+		var originalRef low.NodeReference[string]
+		if ok, refKey, ref := utils.IsNodeRefValue(pNode); ok {
+			originalRef = low.NodeReference[string]{Value: ref, KeyNode: refKey, ValueNode: utils.GetRefValueNode(pNode)}
+			resolved, foundIdx, err, foundCtx := low.LocateRefEnd(ctx, pNode, idx, 0)
+			if err != nil {
+				return pathBuildResult{}, fmt.Errorf("path item build failed: %w", err)
+			}
+			pNode, pathIdx, pathCtx = resolved, foundIdx, foundCtx
+		}
 		path := new(PathItem)
 		_ = low.BuildModel(pNode, path)
-		err := path.Build(ctx, cNode, pNode, idx)
+		err := path.Build(pathCtx, cNode, pNode, pathIdx)
 		if err != nil {
 			return pathBuildResult{}, err
+		}
+		if originalRef.Value != "" {
+			path.Ref = originalRef
 		}
 		return pathBuildResult{
 			key: low.KeyReference[string]{

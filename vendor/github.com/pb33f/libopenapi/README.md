@@ -73,9 +73,26 @@ See all the documentation at https://pb33f.io/libopenapi/
 - [Overlays](https://pb33f.io/libopenapi/overlays/)
 - [Arazzo](https://pb33f.io/libopenapi/arazzo/)
 - [Generating Code](https://pb33f.io/libopenapi/generating-code/)
+- [Generating Go SDKs](https://pb33f.io/libopenapi/generating-sdks/)
+- [Generating TypeScript SDKs](https://pb33f.io/libopenapi/generating-typescript/)
 - [Parsing Code](https://pb33f.io/libopenapi/parsing-code/)
 - [FAQ](https://pb33f.io/libopenapi/faq/)
 - [About libopenapi](https://pb33f.io/libopenapi/about/)
+- [Migrating: breaking API changes by version](MIGRATING.md)
+
+### Generating TypeScript models
+
+`generator/typescript` renders the component schemas of an OpenAPI document as
+a type-only TypeScript module, built from the same model as the Go generator.
+
+```go
+file, err := typescript.RenderSchemas(docModel.Model.Components.Schemas)
+os.WriteFile("api.gen.ts", file.Source, 0o644)
+```
+
+See [generator/typescript/README.md](generator/typescript/README.md) for how
+each schema shape maps to TypeScript.
+
 ---
 
 ### Quick-start tutorial

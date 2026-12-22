@@ -17,6 +17,7 @@ import (
 
 	"github.com/pb33f/libopenapi-validator/errors"
 	"github.com/pb33f/libopenapi-validator/helpers"
+	"github.com/pb33f/libopenapi-validator/internal/requeststate"
 	"github.com/pb33f/libopenapi-validator/paths"
 )
 
@@ -29,6 +30,7 @@ func (v *paramValidator) ValidatePathParams(request *http.Request) (bool, []*err
 }
 
 func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, pathItem *v3.PathItem, pathValue string) (bool, []*errors.ValidationError) {
+	request = v.withRoute(request, pathItem)
 	if pathItem == nil {
 		return false, []*errors.ValidationError{{
 			ValidationType:    helpers.PathValidation,
@@ -42,9 +44,17 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 			HowToFix: errors.HowToFixPath,
 		}}
 	}
-	// split the path into segments
-	submittedSegments := strings.Split(paths.StripRequestPath(request, v.document), helpers.Slash)
-	pathSegments := strings.Split(pathValue, helpers.Slash)
+	// split the path into segments, dropping empty segments so that a request
+	// path containing a double slash (e.g. //test/path) does not shift the
+	// index alignment between submitted and template segments.
+	submittedPath := paths.StripRequestPath(request, v.document)
+	templatePath := pathValue
+	if !strings.Contains(submittedPath, "#") {
+		// like the router, ignore a template's fragment when the request has none; servers never receive one.
+		templatePath, _, _ = strings.Cut(pathValue, "#")
+	}
+	submittedSegments := nonEmptyPathSegments(submittedPath)
+	pathSegments := nonEmptyPathSegments(templatePath)
 
 	// get the operation method for error reporting
 	operation := strings.ToLower(request.Method)
@@ -54,12 +64,17 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 	validationErrors := v.validateContentParameters(request, pathItem, pathValue, helpers.Path)
 	for _, p := range params {
 		if p.In == helpers.Path && p.Schema != nil {
+			// a mismatch in segment counts means the submitted path cannot be
+			// aligned with the template (e.g. an extra empty segment from a
+			// double slash); reject it rather than silently mis-validating.
+			if len(submittedSegments) != len(pathSegments) {
+				validationErrors = append(validationErrors,
+					errors.PathParameterMissing(p, pathValue, request.URL.Path))
+				continue
+			}
+
 			// var paramTemplate string
 			for x := range pathSegments {
-				if pathSegments[x] == "" { // skip empty segments
-					continue
-				}
-
 				var rgx *regexp.Regexp
 
 				if v.options.RegexCache != nil {
@@ -83,6 +98,20 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 				}
 
 				matches := rgx.FindStringSubmatch(submittedSegments[x])
+				if matches == nil {
+					// the submitted segment doesn't satisfy this template
+					// segment's regex. only flag the current outer-loop
+					// parameter as missing if this template segment is
+					// actually the one that declares it; otherwise the
+					// failure belongs to a different parameter and we leave
+					// it for that parameter's iteration to report.
+					if segmentReferencesParam(pathSegments[x], p.Name) {
+						validationErrors = append(validationErrors,
+							errors.PathParameterMissing(p, pathValue, request.URL.Path))
+						break
+					}
+					continue
+				}
 				matches = matches[1:]
 
 				// Check if it is well-formed.
@@ -145,10 +174,10 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 					renderedSchema := GetRenderedSchema(sch, v.options)
 
 					// check enum (if present)
-					enumCheck := func(decodedValue string) {
+					enumCheck := func(decodedValue string, parsedValue any) {
 						matchFound := false
 						for _, enumVal := range sch.Enum {
-							if strings.TrimSpace(decodedValue) == fmt.Sprint(enumVal.Value) {
+							if enumValueMatches(decodedValue, parsedValue, enumVal.Value) {
 								matchFound = true
 								break
 							}
@@ -169,7 +198,7 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 
 								// check if the param is within the enum
 								if sch.Enum != nil {
-									enumCheck(decodedParamValue)
+									enumCheck(decodedParamValue, nil)
 									break
 								}
 								validationErrors = append(validationErrors,
@@ -195,7 +224,7 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 								}
 								// check if the param is within the enum
 								if sch.Enum != nil {
-									enumCheck(rawParamValue)
+									enumCheck(rawParamValue, paramValueParsed)
 									break
 								}
 								validationErrors = append(validationErrors, ValidateSingleParameterSchema(
@@ -220,7 +249,7 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 								}
 								// check if the param is within the enum
 								if sch.Enum != nil {
-									enumCheck(rawParamValue)
+									enumCheck(rawParamValue, paramValueParsed)
 									break
 								}
 								validationErrors = append(validationErrors, ValidateSingleParameterSchema(
@@ -331,14 +360,14 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 										switch iSch.Type[n] {
 										case helpers.Integer:
 											for pv := range arrayValues {
-												if _, err := strconv.ParseInt(arrayValues[pv], 10, 64); err != nil {
+												if _, err := helpers.ParseInteger(arrayValues[pv]); err != nil {
 													validationErrors = append(validationErrors,
 														errors.IncorrectPathParamArrayInteger(p, arrayValues[pv], sch, iSch, pathValue, renderedItemsSchema))
 												}
 											}
 										case helpers.Number:
 											for pv := range arrayValues {
-												if _, err := strconv.ParseFloat(arrayValues[pv], 64); err != nil {
+												if _, err := helpers.ParseNumber(arrayValues[pv]); err != nil {
 													validationErrors = append(validationErrors,
 														errors.IncorrectPathParamArrayNumber(p, arrayValues[pv], sch, iSch, pathValue, renderedItemsSchema))
 												}
@@ -380,9 +409,54 @@ func (v *paramValidator) ValidatePathParamsWithPathItem(request *http.Request, p
 	return true, nil
 }
 
+// segmentReferencesParam reports whether the given path template segment
+// (e.g. "{id:[0-9]+}" or "items.{id}.json") contains a brace-pair whose
+// parameter name matches the supplied name. It is used to attribute a
+// regex no-match failure to the correct parameter on multi-param routes.
+func segmentReferencesParam(segment, name string) bool {
+	idxs, err := helpers.BraceIndices(segment)
+	if err != nil || len(idxs) < 2 {
+		return false
+	}
+	for i := 0; i+1 < len(idxs); i += 2 {
+		raw := segment[idxs[i]+1 : idxs[i+1]-1]
+		// strip explode suffix
+		if strings.HasSuffix(raw, helpers.Asterisk) {
+			raw = raw[:len(raw)-1]
+		}
+		// strip label/matrix prefix
+		if strings.HasPrefix(raw, helpers.Period) || strings.HasPrefix(raw, helpers.SemiColon) {
+			raw = raw[1:]
+		}
+		// drop any constraining regex `name:pattern`
+		if colon := strings.Index(raw, ":"); colon >= 0 {
+			raw = raw[:colon]
+		}
+		if raw == name {
+			return true
+		}
+	}
+	return false
+}
+
+// nonEmptyPathSegments splits a path on "/" and drops empty segments, so that
+// leading, trailing, or repeated slashes do not introduce empty entries that
+// would shift index alignment between submitted and template segments.
+func nonEmptyPathSegments(path string) []string {
+	raw := strings.Split(path, helpers.Slash)
+	segments := make([]string, 0, len(raw))
+	for _, segment := range raw {
+		if segment == "" {
+			continue
+		}
+		segments = append(segments, segment)
+	}
+	return segments
+}
+
 func (v *paramValidator) resolveNumber(sch *base.Schema, p *v3.Parameter, isLabel bool, isMatrix bool, paramValue string, pathValue string, renderedSchema string) (string, float64, []*errors.ValidationError) {
 	if isLabel && p.Style == helpers.LabelStyle {
-		paramValueParsed, err := strconv.ParseFloat(paramValue[1:], 64)
+		paramValueParsed, err := helpers.ParseNumber(paramValue[1:])
 		if err != nil {
 			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamNumber(p, paramValue[1:], sch, pathValue, renderedSchema)}
 		}
@@ -391,13 +465,13 @@ func (v *paramValidator) resolveNumber(sch *base.Schema, p *v3.Parameter, isLabe
 	if isMatrix && p.Style == helpers.MatrixStyle {
 		// strip off the colon and the parameter name
 		paramValue = strings.Replace(paramValue[1:], fmt.Sprintf("%s=", p.Name), "", 1)
-		paramValueParsed, err := strconv.ParseFloat(paramValue, 64)
+		paramValueParsed, err := helpers.ParseNumber(paramValue)
 		if err != nil {
-			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamNumber(p, paramValue[1:], sch, pathValue, renderedSchema)}
+			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamNumber(p, paramValue, sch, pathValue, renderedSchema)}
 		}
 		return paramValue, paramValueParsed, nil
 	}
-	paramValueParsed, err := strconv.ParseFloat(paramValue, 64)
+	paramValueParsed, err := helpers.ParseNumber(paramValue)
 	if err != nil {
 		return "", 0, []*errors.ValidationError{errors.IncorrectPathParamNumber(p, paramValue, sch, pathValue, renderedSchema)}
 	}
@@ -406,7 +480,7 @@ func (v *paramValidator) resolveNumber(sch *base.Schema, p *v3.Parameter, isLabe
 
 func (v *paramValidator) resolveInteger(sch *base.Schema, p *v3.Parameter, isLabel bool, isMatrix bool, paramValue string, pathValue string, renderedSchema string) (string, int64, []*errors.ValidationError) {
 	if isLabel && p.Style == helpers.LabelStyle {
-		paramValueParsed, err := strconv.ParseInt(paramValue[1:], 10, 64)
+		paramValueParsed, err := helpers.ParseInteger(paramValue[1:])
 		if err != nil {
 			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamInteger(p, paramValue[1:], sch, pathValue, renderedSchema)}
 		}
@@ -415,15 +489,28 @@ func (v *paramValidator) resolveInteger(sch *base.Schema, p *v3.Parameter, isLab
 	if isMatrix && p.Style == helpers.MatrixStyle {
 		// strip off the colon and the parameter name
 		paramValue = strings.Replace(paramValue[1:], fmt.Sprintf("%s=", p.Name), "", 1)
-		paramValueParsed, err := strconv.ParseInt(paramValue, 10, 64)
+		paramValueParsed, err := helpers.ParseInteger(paramValue)
 		if err != nil {
-			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamInteger(p, paramValue[1:], sch, pathValue, renderedSchema)}
+			return "", 0, []*errors.ValidationError{errors.IncorrectPathParamInteger(p, paramValue, sch, pathValue, renderedSchema)}
 		}
 		return paramValue, paramValueParsed, nil
 	}
-	paramValueParsed, err := strconv.ParseInt(paramValue, 10, 64)
+	paramValueParsed, err := helpers.ParseInteger(paramValue)
 	if err != nil {
 		return "", 0, []*errors.ValidationError{errors.IncorrectPathParamInteger(p, paramValue, sch, pathValue, renderedSchema)}
 	}
 	return paramValue, paramValueParsed, nil
+}
+
+// withRoute returns request carrying the route the router matched for it, unless one is attached
+// already, so path parameters are read from the path the router matched after the server base path
+// (and any server variables in it) was removed. The caller's request is not changed.
+func (v *paramValidator) withRoute(request *http.Request, pathItem *v3.PathItem) *http.Request {
+	if pathItem == nil || v.options == nil || v.options.Router == nil || requeststate.Route(request) != nil {
+		return request
+	}
+	if route, err := v.options.Router.FindRoute(request); err == nil && route.PathItem == pathItem {
+		return requeststate.WithRoute(request, route)
+	}
+	return request
 }

@@ -19,7 +19,7 @@ import (
 	"sync"
 
 	pvcel "buf.build/go/protovalidate/cel"
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -84,6 +84,7 @@ func New(options ...ValidatorOption) (Validator, error) {
 		cfg.disableLazy,
 		cfg.extensionTypeResolver,
 		cfg.allowUnknownFields,
+		cfg.disableNativeRules,
 		cfg.desc...,
 	)
 
@@ -142,6 +143,7 @@ type config struct {
 	extensionTypeResolver protoregistry.ExtensionTypeResolver
 	allowUnknownFields    bool
 	nowFn                 func() *timestamppb.Timestamp
+	disableNativeRules    bool
 }
 
 type validationConfig struct {

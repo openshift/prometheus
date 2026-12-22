@@ -11,9 +11,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/jsonschema/v6"
+	"github.com/pb33f/jsonschema/v6/kind"
 	"github.com/pb33f/libopenapi"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v4"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
@@ -341,14 +342,26 @@ func ValidateOpenAPIDocumentWithPrecompiled(doc libopenapi.Document, compiledSch
 			// flatten the validationErrors
 			schFlatErrs := jk.BasicOutput().Errors
 
-			// Extract property name info once before processing errors (performance optimization)
-			propertyInfo := extractPropertyNameFromError(jk)
+			propertyErrors := documentPropertyNameErrors(jk)
+			var propertySchemaLocation string
 
 			for q := range schFlatErrs {
 				er := schFlatErrs[q]
+				propertyName, isPropertyName := er.Error.Kind.(*kind.PropertyNames)
+				if isPropertyName && propertyErrors[propertyName] == nil {
+					continue // Nested key constraints belong to the outer property-name diagnostic.
+				}
+				if !isPropertyName && propertySchemaLocation != "" && (er.KeywordLocation == propertySchemaLocation || strings.HasPrefix(er.KeywordLocation, propertySchemaLocation+"/")) {
+					continue // The parent diagnostic describes this key's constraint failure.
+				}
+				propertySchemaLocation = ""
+				if isPropertyName {
+					// Remove the error kind's keyword, retaining the propertyNames schema location.
+					propertySchemaLocation = strings.TrimSuffix(er.KeywordLocation, "/propertyNames")
+				}
 
 				errMsg := er.Error.Kind.LocalizedString(message.NewPrinter(language.Tag{}))
-				if er.KeywordLocation == "" || helpers.IgnorePolyRegex.MatchString(errMsg) {
+				if er.KeywordLocation == "" || helpers.IgnoreRegex.MatchString(errMsg) {
 					continue // ignore this error, it's useless tbh, utter noise.
 				}
 				if errMsg != "" {
@@ -362,6 +375,11 @@ func ValidateOpenAPIDocumentWithPrecompiled(doc libopenapi.Document, compiledSch
 						InstancePath:            helpers.ConvertStringLocationToPathSegments(er.InstanceLocation),
 						KeywordLocation:         er.KeywordLocation,
 						OriginalJsonSchemaError: jk,
+					}
+					if isPropertyName {
+						applyDocumentPropertyNameError(info.RootNode.Content[0], propertyErrors[propertyName], propertyName.Property, violation)
+						schemaValidationErrors = append(schemaValidationErrors, violation)
+						continue
 					}
 
 					// if we have a location within the schema, add it to the error
@@ -378,12 +396,11 @@ func ValidateOpenAPIDocumentWithPrecompiled(doc libopenapi.Document, compiledSch
 						// location of the violation within the rendered schema.
 						violation.Line = line
 						violation.Column = located.Column
-						if source, err := yaml.Marshal(located); err == nil {
+						// located belongs to the caller's document, and yaml.Marshal strips
+						// resolved tags from the nodes it encodes, so render a copy.
+						if source, err := yaml.Marshal(cloneYAMLNode(located)); err == nil {
 							violation.ReferenceObject = strings.TrimSpace(string(source))
 						}
-					} else {
-						// handles property name validation errors that don't provide useful InstanceLocation
-						applyPropertyNameFallback(propertyInfo, info.RootNode.Content[0], violation)
 					}
 					schemaValidationErrors = append(schemaValidationErrors, violation)
 				}

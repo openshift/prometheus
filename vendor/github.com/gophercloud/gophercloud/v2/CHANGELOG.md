@@ -1,3 +1,56 @@
+## v2.16.0 (2026-11-13)
+
+* [GH-4026](https://github.com/gophercloud/gophercloud/pull/4026) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4032](https://github.com/gophercloud/gophercloud/pull/4032) [v2] reservation: add leases resources
+* [GH-4033](https://github.com/gophercloud/gophercloud/pull/4033) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4034](https://github.com/gophercloud/gophercloud/pull/4034) [v2] Add the Security Group for Virtual IP
+* [GH-4036](https://github.com/gophercloud/gophercloud/pull/4036) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4043](https://github.com/gophercloud/gophercloud/pull/4043) [v2] identity: compare blob values instead of the literal string
+* [GH-4045](https://github.com/gophercloud/gophercloud/pull/4045) [v2] reservation: start a lease now when StartDate is zero
+* [GH-4046](https://github.com/gophercloud/gophercloud/pull/4046) [v2] reservation: add host allocations and resource properties
+* [GH-4048](https://github.com/gophercloud/gophercloud/pull/4048) [v2] fix(config/clouds): find the clouds config file independently of each…
+* [GH-4049](https://github.com/gophercloud/gophercloud/pull/4049) [v2] Return early on initClientOpts error in service client constructors
+* [GH-4050](https://github.com/gophercloud/gophercloud/pull/4050) [v2] openstack: don't add version suffix to versioned endpoints
+* [GH-4051](https://github.com/gophercloud/gophercloud/pull/4051) build(deps): bump the all-github-actions group with 5 updates
+* [GH-4055](https://github.com/gophercloud/gophercloud/pull/4055) [v2] identity: fix role assignment to target domain
+* [GH-4057](https://github.com/gophercloud/gophercloud/pull/4057) [v2] db: change functional tests to accept common configs
+* [GH-4060](https://github.com/gophercloud/gophercloud/pull/4060) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4062](https://github.com/gophercloud/gophercloud/pull/4062) [v2] networking/v2/fwaas_v2: add created_at and updated_at
+* [GH-4065](https://github.com/gophercloud/gophercloud/pull/4065) CI: Update tag comments
+* [GH-4066](https://github.com/gophercloud/gophercloud/pull/4066) [v2] ci: add hibiscus release, drop epoxy
+* [GH-4071](https://github.com/gophercloud/gophercloud/pull/4071) [v2] networking/v2/attributestags: escape the tag in the URL
+* [GH-4073](https://github.com/gophercloud/gophercloud/pull/4073) [v2] Conditionally set `OS_SYSTEM_SCOPE` through env instead of openrc
+* [GH-4078](https://github.com/gophercloud/gophercloud/pull/4078) build(deps): bump the all-github-actions group across 1 directory with 4 updates
+* [GH-4081](https://github.com/gophercloud/gophercloud/pull/4081) [v2] Normalize timestamp serialization to UTC
+* [GH-4083](https://github.com/gophercloud/gophercloud/pull/4083) [v2] Do not send X-Auth-Token on a redirect to another origin
+* [GH-4084](https://github.com/gophercloud/gophercloud/pull/4084) [v2] Added support for baremetal portgroups
+* [GH-4085](https://github.com/gophercloud/gophercloud/pull/4085) [v2] baremetal: follow the next link when listing
+* [GH-4086](https://github.com/gophercloud/gophercloud/pull/4086) [v2] Add Ironic runbooks API
+* [GH-4089](https://github.com/gophercloud/gophercloud/pull/4089) [v2] networking/v2/qos: add minimum packet rate and packet rate limit rules
+* [GH-4092](https://github.com/gophercloud/gophercloud/pull/4092) [v2] Add read-only Masakari Instance HA API support
+* [GH-4093](https://github.com/gophercloud/gophercloud/pull/4093) [v2] Reauthenticate before token expires
+* [GH-4094](https://github.com/gophercloud/gophercloud/pull/4094) [v2] Fix semver comparison baseline
+* [GH-4095](https://github.com/gophercloud/gophercloud/pull/4095) [v2] compute: stop re-decoding server list pages in IsEmpty and NextPageURL
+
+## v2.15.0 (2026-09-18)
+
+* [GH-3980](https://github.com/gophercloud/gophercloud/pull/3980) [v2] fix(config/clouds): resolve reference to clouds-public.yaml
+* [GH-3992](https://github.com/gophercloud/gophercloud/pull/3992) [v2] test(db): use datastore-appropriate config parameter in TestConfigurationsCRUD
+* [GH-3996](https://github.com/gophercloud/gophercloud/pull/3996) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4001](https://github.com/gophercloud/gophercloud/pull/4001) [v2] feat: add loadbalancer provider capabilities
+* [GH-4002](https://github.com/gophercloud/gophercloud/pull/4002) build(deps): bump the all-github-actions group with 3 updates
+* [GH-4004](https://github.com/gophercloud/gophercloud/pull/4004) [v2] auth: support more scope cases in clouds.yaml parser
+* [GH-4007](https://github.com/gophercloud/gophercloud/pull/4007) [v2] collectlogs: fix regex to capture all devstack service names
+* [GH-4011](https://github.com/gophercloud/gophercloud/pull/4011) [v2] baremetal: account for different types of CPU.Frequency
+* [GH-4014](https://github.com/gophercloud/gophercloud/pull/4014) [v2] fix(params): allow zero values for required numeric fields
+* [GH-4015](https://github.com/gophercloud/gophercloud/pull/4015) identity: credentials Update test sends only blob
+* [GH-4018](https://github.com/gophercloud/gophercloud/pull/4018) [v2] Preserve integer precision when decoding JSON into any
+* [GH-4019](https://github.com/gophercloud/gophercloud/pull/4019) [v2] reservation: add hosts resources
+* [GH-4021](https://github.com/gophercloud/gophercloud/pull/4021) [v2] baremetal: also account for Frequency as an empty string
+* [GH-4022](https://github.com/gophercloud/gophercloud/pull/4022) reservation: Add Blazar service client and CI job
+* [GH-4023](https://github.com/gophercloud/gophercloud/pull/4023) [v2] identity: add RegionID to endpoints
+* [GH-4024](https://github.com/gophercloud/gophercloud/pull/4024) [v2] Add CI debug skill for acceptance test failure analysis
+
 ## v2.14.0 (2026-08-20)
 
 * [GH-3797](https://github.com/gophercloud/gophercloud/pull/3797) build(deps): bump github/codeql-action from 4.36.1 to 4.36.2

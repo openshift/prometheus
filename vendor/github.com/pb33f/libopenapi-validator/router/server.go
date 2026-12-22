@@ -12,6 +12,8 @@ import (
 	"github.com/pb33f/libopenapi/orderedmap"
 
 	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
+
+	"github.com/pb33f/libopenapi-validator/internal/serverurl"
 )
 
 type compiledServer struct {
@@ -88,7 +90,7 @@ func matchServer(request *http.Request, server *v3.Server) (string, map[string]s
 	if err != nil {
 		return "", nil, false
 	}
-	return matchCompiledServer(request, server, &compiledServer{expression: expression, names: names, absolute: absolute})
+	return matchCompiledServer(request, request.URL.EscapedPath(), server, &compiledServer{expression: expression, names: names, absolute: absolute})
 }
 
 func normalizeServerTemplate(server *v3.Server) (string, bool) {
@@ -107,11 +109,12 @@ func normalizeServerTemplate(server *v3.Server) (string, bool) {
 	return template, absolute
 }
 
-func matchCompiledServer(request *http.Request, server *v3.Server, compiled *compiledServer) (string, map[string]string, bool) {
+// matchCompiledServer matches escapedPath, one reading of the request path, against a server.
+func matchCompiledServer(request *http.Request, escapedPath string, server *v3.Server, compiled *compiledServer) (string, map[string]string, bool) {
 	if request == nil || request.URL == nil || server == nil || compiled == nil {
 		return "", nil, false
 	}
-	target := request.URL.EscapedPath()
+	target := escapedPath
 	if compiled.absolute {
 		scheme := request.URL.Scheme
 		if scheme == "" {
@@ -192,20 +195,40 @@ func contains(values []string, target string) bool {
 	return false
 }
 
-func compatibilityPath(request *http.Request, document *v3.Document) string {
-	path := request.URL.EscapedPath()
+// compatibilityCandidate is a request path, and the server whose base path was removed from it.
+type compatibilityCandidate struct {
+	path   string
+	server *v3.Server
+}
+
+// compatibilityCandidates returns the paths path-only matching tries for escapedPath, one reading of
+// the request path: the path with the base path of each document server that prefixes it on a segment
+// boundary removed, in document order, or the path as given when no server does. Trying every server
+// lets a later, more specific server match when an earlier one leaves a path the document does not declare.
+func compatibilityCandidates(request *http.Request, escapedPath string, document *v3.Document) []compatibilityCandidate {
+	var candidates []compatibilityCandidate
 	if document != nil {
 		for _, server := range document.Servers {
 			if server == nil {
 				continue
 			}
-			parsed, err := url.Parse(server.URL)
-			if err == nil && parsed.Path != "" && strings.HasPrefix(path, parsed.Path) {
-				path = strings.TrimPrefix(path, parsed.Path)
-				break
+			base := serverurl.BasePath(server.URL)
+			if base == "" {
+				continue
+			}
+			if rest, ok := serverurl.TrimBasePath(escapedPath, base); ok {
+				candidates = append(candidates, compatibilityCandidate{compatibilityPath(request, rest), server})
 			}
 		}
 	}
+	if len(candidates) == 0 {
+		candidates = append(candidates, compatibilityCandidate{compatibilityPath(request, escapedPath), nil})
+	}
+	return candidates
+}
+
+// compatibilityPath appends the request fragment to path, and makes it absolute.
+func compatibilityPath(request *http.Request, path string) string {
 	if request.URL.Fragment != "" {
 		path += "#" + request.URL.Fragment
 	}
@@ -213,21 +236,4 @@ func compatibilityPath(request *http.Request, document *v3.Document) string {
 		path = "/" + path
 	}
 	return path
-}
-
-func compatibilityServer(request *http.Request, document *v3.Document) *v3.Server {
-	if request == nil || request.URL == nil || document == nil {
-		return nil
-	}
-	path := request.URL.EscapedPath()
-	for _, server := range document.Servers {
-		if server == nil {
-			continue
-		}
-		parsed, err := url.Parse(server.URL)
-		if err == nil && parsed.Path != "" && strings.HasPrefix(path, parsed.Path) {
-			return server
-		}
-	}
-	return nil
 }

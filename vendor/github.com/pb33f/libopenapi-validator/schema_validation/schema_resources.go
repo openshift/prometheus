@@ -10,11 +10,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/jsonschema/v6"
 	"github.com/pb33f/libopenapi/datamodel/high/base"
+	lowbase "github.com/pb33f/libopenapi/datamodel/low/base"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/utils"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v4"
 
 	"github.com/pb33f/libopenapi-validator/cache"
 	"github.com/pb33f/libopenapi-validator/config"
@@ -242,19 +243,19 @@ func schemaHasReachableRefs(schema *base.Schema) bool {
 
 // renderYAMLNodeForValidation renders a YAML node to the YAML and JSON forms used by jsonschema.
 //
-// Request and response validation prune directional "required" markers, so they
-// clone before mutating. Generic validation does not prune, which keeps the
-// whole-document resource path allocation-light for ordinary document schemas.
-// Generic rendered nodes may be cached, so downstream diagnostic code must keep
-// treating them as read-only.
+// The node is always cloned before rendering: request and response validation
+// prune directional "required" markers, and yaml.Marshal itself mutates the
+// nodes it serializes (github.com/yaml/go-yaml v4 strips resolved tags in place, see
+// github.com/yaml/go-yaml/issues/371), which would corrupt nodes shared with the live document
+// model. Generic rendered nodes may be cached, so downstream diagnostic code
+// must keep treating them as read-only.
 func renderYAMLNodeForValidation(node *yaml.Node, purpose SchemaValidationPurpose) (*RenderedValidationSchema, error) {
 	if node == nil {
 		return nil, nil
 	}
 
-	renderedNode := node
+	renderedNode := cloneYAMLNode(node)
 	if purpose != SchemaValidationPurposeGeneric {
-		renderedNode = cloneYAMLNode(node)
 		pruneDirectionalRequiredEverywhere(renderedNode, purpose)
 	}
 
@@ -298,7 +299,7 @@ func buildSchemaDocumentResources(
 		return nil, nil
 	}
 
-	schemaPointer, ok := jsonPointerForNode(schemaIndex.GetRootNode(), schema.GoLow().GetRootNode())
+	schemaIndex, schemaPointer, ok := schemaRootLocation(schema.GoLow())
 	if !ok {
 		return nil, fmt.Errorf("schema node was not found in its root document")
 	}
@@ -663,6 +664,26 @@ func pruneDirectionalRequiredEverywhere(node *yaml.Node, purpose SchemaValidatio
 	for _, child := range node.Content {
 		pruneDirectionalRequiredEverywhere(child, purpose)
 	}
+}
+
+// schemaRootLocation returns the index whose document holds the schema's root node, and the node's JSON pointer
+// in that document. A schema built from a $ref reports the index of the file its content came from (libopenapi
+// v0.39 and later), while its root node stays the authored $ref node, in the file of its parent proxy.
+func schemaRootLocation(lowSchema *lowbase.Schema) (*index.SpecIndex, string, bool) {
+	rootNode := lowSchema.GetRootNode()
+	candidates := []*index.SpecIndex{lowSchema.GetIndex()}
+	if lowSchema.ParentProxy != nil {
+		candidates = append(candidates, lowSchema.ParentProxy.GetIndex())
+	}
+	for _, idx := range candidates {
+		if idx == nil {
+			continue
+		}
+		if pointer, ok := jsonPointerForNode(idx.GetRootNode(), rootNode); ok {
+			return idx, pointer, true
+		}
+	}
+	return nil, "", false
 }
 
 // jsonPointerForNode returns the RFC 6901 pointer to targetNode relative to rootNode.
