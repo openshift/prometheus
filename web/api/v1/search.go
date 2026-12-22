@@ -21,9 +21,10 @@ package v1
 //     array and an optional "warnings" array. The first batch always emits
 //     even when "results" is empty so clients can observe warnings reliably.
 //   - The stream then terminates with EITHER a searchTrailer line (status
-//     "success", optional "warnings" delta, "has_more" indicator) OR a
-//     searchErrorResponse line (status "error", "errorType", "error") if the
-//     storage backend errored mid-stream after the first batch was sent.
+//     "success", optional "warnings" delta, "has_more" indicator, "returned"
+//     record count) OR a searchErrorResponse line (status "error",
+//     "errorType", "error") if the storage backend errored mid-stream after
+//     the first batch was sent.
 //   - Errors that occur before the first batch is written are reported as the
 //     usual non-streaming JSON error object with a 4xx/5xx status code.
 //   - Clients MUST tolerate an abrupt EOF without a trailer (e.g. transport
@@ -48,6 +49,7 @@ import (
 	"time"
 
 	jsoniter "github.com/json-iterator/go"
+	"github.com/prometheus/common/model"
 	"go.uber.org/atomic"
 
 	"github.com/prometheus/prometheus/model/labels"
@@ -55,6 +57,7 @@ import (
 	"github.com/prometheus/prometheus/scrape"
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/util/httputil"
+	"github.com/prometheus/prometheus/util/searchexpr"
 )
 
 // defaultFuzzAlg is the algorithm assumed when fuzz_alg is not specified.
@@ -65,6 +68,9 @@ const defaultSearchLimit = 100
 
 // defaultSearchBatchSize is the default value for the batch_size parameter when the client omits it.
 const defaultSearchBatchSize = 100
+
+// maxSearchBatchSize bounds batch allocations even when the result limit is uncapped.
+const maxSearchBatchSize = 1000
 
 // maxSearchTermsPerRequest caps the number of search[] query parameters
 // accepted in one request. Per-value filter cost grows with the number of
@@ -90,13 +96,15 @@ func FuzzAlgorithms() []string {
 type searchParams struct {
 	matcherSets   [][]*labels.Matcher
 	searches      []string
-	fuzzThreshold int    // 0-100, default 0 (lowest fuzzy threshold).
-	fuzzAlg       string // "subsequence" (default) or "jarowinkler".
-	caseSensitive bool   // Default true.
+	searchExpr    searchexpr.Expr // Nil when search_expr is absent or empty.
+	fuzzThreshold int             // 0-100, default 0 (lowest fuzzy threshold).
+	fuzzAlg       string          // "subsequence" (default) or "jarowinkler".
+	caseSensitive bool            // Default true.
 	sortBy        string
 	sortDir       string // "asc" (default) or "dsc".
 	includeScore  bool   // Include relevance score in each result record.
 	start, end    time.Time
+	rangeWarning  error
 	limit         int // Default 100.
 	batchSize     int // Default 100.
 }
@@ -130,8 +138,11 @@ type searchBatch[T any] struct {
 
 // searchTrailer is the final NDJSON line indicating completion status.
 type searchTrailer struct {
-	Status   string   `json:"status"`
-	HasMore  bool     `json:"has_more"`
+	Status  string `json:"status"`
+	HasMore bool   `json:"has_more"`
+	// Returned is the number of records in the response, across all batches.
+	// It excludes the record read past the limit to set HasMore.
+	Returned int      `json:"returned"`
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -195,6 +206,7 @@ func (api *API) parseSearchParams(r *http.Request) (searchParams, *apiError) {
 		return sp, &apiError{errorBadData, err}
 	}
 	sp.end = end
+	sp.start, sp.end, sp.rangeWarning = api.applyMetadataDefaultTimeRange(r, sp.start, sp.end)
 	// end == start is permitted: it represents a zero-duration "snapshot at
 	// this instant" search. Only strictly inverted ranges are rejected, so
 	// a client that accidentally sets end < start gets an immediate error
@@ -217,6 +229,18 @@ func (api *API) parseSearchParams(r *http.Request) (searchParams, *apiError) {
 			"too many search[] terms: got %d, maximum is %d",
 			len(sp.searches), maxSearchTermsPerRequest,
 		)}
+	}
+
+	if v := r.FormValue("search_expr"); v != "" {
+		// buildSearchFilter skips empty search[] terms, so they do not conflict.
+		if slices.ContainsFunc(sp.searches, func(s string) bool { return s != "" }) {
+			return sp, &apiError{errorBadData, errors.New("search[] and search_expr are mutually exclusive")}
+		}
+		expr, err := searchexpr.Parse(v)
+		if err != nil {
+			return sp, &apiError{errorBadData, fmt.Errorf("invalid search_expr: %w", err)}
+		}
+		sp.searchExpr = expr
 	}
 
 	sp.fuzzThreshold = 0
@@ -263,8 +287,8 @@ func (api *API) parseSearchParams(r *http.Request) (searchParams, *apiError) {
 	if sp.sortDir != "asc" && sp.sortDir != "dsc" {
 		return sp, &apiError{errorBadData, fmt.Errorf("invalid sort_dir %q: must be \"asc\" or \"dsc\"", sp.sortDir)}
 	}
-	if sp.sortBy == "score" && len(sp.searches) == 0 {
-		return sp, &apiError{errorBadData, errors.New("sort_by=score requires search[] to be set")}
+	if sp.sortBy == "score" && len(sp.searches) == 0 && sp.searchExpr == nil {
+		return sp, &apiError{errorBadData, errors.New("sort_by=score requires search[] or search_expr to be set")}
 	}
 
 	// Default limit is shrunk to maxSearchLimit when the operator configured
@@ -293,6 +317,7 @@ func (api *API) parseSearchParams(r *http.Request) (searchParams, *apiError) {
 		}
 		sp.batchSize = bs
 	}
+	sp.batchSize = min(sp.batchSize, sp.limit, maxSearchBatchSize)
 
 	return sp, nil
 }
@@ -333,7 +358,7 @@ const metricMetadataCacheTTL = 5 * time.Second
 // non-nil entry can read built and data without further synchronisation.
 type metadataCacheEntry struct {
 	built time.Time
-	data  map[string]scrape.MetricMetadata
+	data  map[string][]scrape.MetricMetadata
 }
 
 // searchMetadataCache caches the metric metadata map produced by
@@ -347,7 +372,8 @@ type searchMetadataCache struct {
 }
 
 // buildMetricMetadataMap snapshots metric metadata across all active targets
-// into a single map keyed by metric family name. It is intended to be called
+// into a single map keyed by metric family name. Each family holds the first
+// metadata seen for every distinct type. It is intended to be called
 // once per request when include_metadata=true so that per-result metadata
 // lookups are O(1) and we acquire the scrape manager lock only once instead
 // of once per emitted result.
@@ -362,15 +388,18 @@ type searchMetadataCache struct {
 // is shared across concurrent requests, and any mutation would race with
 // every other reader holding the same reference.
 //
-// Iteration order over active targets is non-deterministic; for a metric name
-// that appears on multiple targets we keep the first metadata seen, matching
-// the prior per-result fallthrough behaviour.
+// Iteration order over active targets is non-deterministic; for a metric
+// family that appears on multiple targets with the same type we keep the
+// first metadata seen, matching the prior per-result fallthrough behaviour.
+// Distinct types are all kept so that whether metadataForMetric finds a
+// suffix match does not depend on which target was seen first. If multiple
+// types allow the suffix, the first compatible metadata entry wins.
 //
 // The traversal aborts as soon as ctx is done so a request that the client
 // has already abandoned (or one that has run past its deadline) does not
 // keep accumulating per-target locks. Callers tolerate a partial map: a
 // missing entry just means the result is emitted without metadata.
-func (api *API) buildMetricMetadataMap(ctx context.Context) map[string]scrape.MetricMetadata {
+func (api *API) buildMetricMetadataMap(ctx context.Context) map[string][]scrape.MetricMetadata {
 	if c := api.metaCache; c != nil {
 		if e := c.entry.Load(); e != nil && api.now().Sub(e.built) < metricMetadataCacheTTL {
 			return e.data
@@ -381,7 +410,7 @@ func (api *API) buildMetricMetadataMap(ctx context.Context) map[string]scrape.Me
 	if tr == nil {
 		return nil
 	}
-	out := map[string]scrape.MetricMetadata{}
+	out := map[string][]scrape.MetricMetadata{}
 	for _, targets := range tr.TargetsActive() {
 		if ctx.Err() != nil {
 			return out
@@ -394,8 +423,9 @@ func (api *API) buildMetricMetadataMap(ctx context.Context) map[string]scrape.Me
 				if ctx.Err() != nil {
 					return out
 				}
-				if _, exists := out[md.MetricFamily]; !exists {
-					out[md.MetricFamily] = md
+				mds := out[md.MetricFamily]
+				if !slices.ContainsFunc(mds, func(m scrape.MetricMetadata) bool { return m.Type == md.Type }) {
+					out[md.MetricFamily] = append(mds, md)
 				}
 			}
 		}
@@ -405,6 +435,58 @@ func (api *API) buildMetricMetadataMap(ctx context.Context) map[string]scrape.Me
 		api.metaCache.entry.Store(&metadataCacheEntry{built: api.now(), data: out})
 	}
 	return out
+}
+
+// metadataForMetric returns the metadata of the metric family a metric name
+// belongs to. An exact match on the family name wins. Otherwise the last
+// suffix is stripped and the metadata is returned if the family type allows
+// that suffix.
+//
+// A family name that already ends with _total or _info is in the Prometheus
+// text style, where the series has the family name, so it is not matched for
+// the same suffix again: x_total_total is not a series of the x_total family.
+// This follows isSeriesPartOfFamily in scrape/scrape.go.
+func metadataForMetric(metaMap map[string][]scrape.MetricMetadata, name string) (scrape.MetricMetadata, bool) {
+	if mds := metaMap[name]; len(mds) > 0 {
+		return mds[0], true
+	}
+	i := strings.LastIndexByte(name, '_')
+	if i < 0 {
+		return scrape.MetricMetadata{}, false
+	}
+	family, suffix := name[:i], name[i:]
+	if (suffix == "_total" || suffix == "_info") && strings.HasSuffix(family, suffix) {
+		return scrape.MetricMetadata{}, false
+	}
+	for _, md := range metaMap[family] {
+		if typeAllowsSuffix(md.Type, suffix) {
+			return md, true
+		}
+	}
+	return scrape.MetricMetadata{}, false
+}
+
+// typeAllowsSuffix reports whether series of a metric family with the given
+// type can be named with the given suffix. It follows isSeriesPartOfFamily in
+// scrape/scrape.go (see #17900) and additionally accepts _sum and _count for
+// gauge histograms, which is how the protobuf parser names them. The _created
+// suffix is not accepted because that series holds a timestamp, not a value of
+// the family type.
+func typeAllowsSuffix(typ model.MetricType, suffix string) bool {
+	switch suffix {
+	case "_total":
+		return typ == model.MetricTypeCounter
+	case "_bucket":
+		return typ == model.MetricTypeHistogram || typ == model.MetricTypeGaugeHistogram
+	case "_sum", "_count":
+		return typ == model.MetricTypeHistogram || typ == model.MetricTypeGaugeHistogram || typ == model.MetricTypeSummary
+	case "_gsum", "_gcount":
+		return typ == model.MetricTypeGaugeHistogram
+	case "_info":
+		return typ == model.MetricTypeInfo
+	default:
+		return false
+	}
 }
 
 // sortOrdering maps sort_by and sort_dir parameters to a storage.Ordering.
@@ -421,6 +503,9 @@ func sortOrdering(sortBy, sortDir string) storage.Ordering {
 }
 
 func searchAPIError(err error) *apiError {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &apiError{errorTimeout, err}
+	}
 	result := setUnavailStatusOnTSDBNotReady(apiFuncResult{err: returnAPIError(err)})
 	return result.err
 }
@@ -436,6 +521,19 @@ func writeStreamSearchError(nw *ndjsonWriter, err error) {
 
 func writeStreamInternalError(nw *ndjsonWriter, err error) {
 	_ = nw.writeLine(searchErrorResponse{Status: "error", ErrorType: errorInternal.str, Error: err.Error()})
+}
+
+// streamContextDone reports whether ctx is done, ending the stream with a timeout
+// record on deadline expiry and writing nothing for a canceled request.
+func streamContextDone(ctx context.Context, nw *ndjsonWriter) bool {
+	err := ctx.Err()
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		writeStreamSearchError(nw, err)
+	}
+	return true
 }
 
 func searchWarnings(rs storage.SearchResultSet) []string {
@@ -461,7 +559,11 @@ func (s *searchResultStreamer[T]) nextBatch() ([]T, error) {
 	if s.hasMore {
 		return nil, nil
 	}
-	batch := make([]T, 0, s.batchSize)
+	capacity := s.batchSize
+	if s.limit > 0 {
+		capacity = min(capacity, s.limit-s.emitted)
+	}
+	batch := make([]T, 0, capacity)
 	for len(batch) < s.batchSize {
 		if s.limit > 0 && s.emitted >= s.limit {
 			if s.rs.Next() {
@@ -489,6 +591,10 @@ func streamSearchResults[T any](ctx context.Context, api *API, w http.ResponseWr
 	}
 
 	firstBatch, firstErr := streamer.nextBatch()
+	if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) {
+		api.respondPreStreamSearchError(w, err)
+		return
+	}
 	// A non-nil firstErr with zero results means the underlying iterator
 	// could not produce anything; respond with the standard JSON error so
 	// clients see a well-formed failure. When firstErr arrives alongside
@@ -511,9 +617,22 @@ func streamSearchResults[T any](ctx context.Context, api *API, w http.ResponseWr
 		return
 	}
 
+	// The range warning goes in the first batch only, not in the trailer. A
+	// stream can end with an error line or an abrupt EOF and no trailer, but
+	// the client still has results from the defaulted range. The trailer
+	// carries only storage warnings that appear during iteration, and the
+	// range is known before iteration starts. The range warning is not part
+	// of firstWarnings, because the trailer dedup below compares against the
+	// storage warnings only.
+	batchWarnings := firstWarnings
+	if sp.rangeWarning != nil {
+		batchWarnings = append([]string{sp.rangeWarning.Error()}, firstWarnings...)
+		slices.Sort(batchWarnings)
+	}
+
 	// Always emit a first batch line so warnings are observable before any
 	// trailer or error line, even when there are no results.
-	if writeErr := nw.writeLine(searchBatch[T]{Results: firstBatch, Warnings: firstWarnings}); writeErr != nil {
+	if writeErr := nw.writeLine(searchBatch[T]{Results: firstBatch, Warnings: batchWarnings}); writeErr != nil {
 		writeStreamInternalError(nw, writeErr)
 		return
 	}
@@ -524,7 +643,7 @@ func streamSearchResults[T any](ctx context.Context, api *API, w http.ResponseWr
 	}
 
 	if len(firstBatch) == 0 {
-		_ = nw.writeLine(searchTrailer{Status: "success", HasMore: streamer.hasMore})
+		_ = nw.writeLine(searchTrailer{Status: "success", HasMore: streamer.hasMore, Returned: streamer.emitted})
 		return
 	}
 
@@ -532,12 +651,13 @@ func streamSearchResults[T any](ctx context.Context, api *API, w http.ResponseWr
 		// Stop pulling from storage as soon as the client goes away.
 		// Without this check, an abandoned request keeps iterating the
 		// underlying SearchResultSet (which may itself be doing real I/O).
-		select {
-		case <-ctx.Done():
+		if streamContextDone(ctx, nw) {
 			return
-		default:
 		}
 		batch, err := streamer.nextBatch()
+		if streamContextDone(ctx, nw) {
+			return
+		}
 		if len(batch) > 0 {
 			if writeErr := nw.writeLine(searchBatch[T]{Results: batch}); writeErr != nil {
 				writeStreamInternalError(nw, writeErr)
@@ -563,7 +683,7 @@ func streamSearchResults[T any](ctx context.Context, api *API, w http.ResponseWr
 	if slices.Equal(trailerWarnings, firstWarnings) {
 		trailerWarnings = nil
 	}
-	_ = nw.writeLine(searchTrailer{Status: "success", HasMore: streamer.hasMore, Warnings: trailerWarnings})
+	_ = nw.writeLine(searchTrailer{Status: "success", HasMore: streamer.hasMore, Returned: streamer.emitted, Warnings: trailerWarnings})
 }
 
 // searchLabelValues retrieves label values using the Searcher interface.
@@ -638,25 +758,9 @@ func buildSearchFilter(searches []string, fuzzThreshold int, fuzzAlg string, cas
 	if len(terms) == 0 {
 		return nil
 	}
-	threshold := float64(fuzzThreshold) / 100.0
 	filters := make([]storage.Filter, 0, len(terms))
 	for _, s := range terms {
-		var f storage.Filter
-		if fuzzAlg == "subsequence" {
-			f = NewSubsequenceFilter(s, threshold)
-		} else {
-			// Jaro-Winkler: substring OR Jaro-Winkler fuzzy.
-			substringFilter := NewSubstringFilter(s)
-			var fuzzyFilter *FuzzyFilter
-			if fuzzThreshold > 0 {
-				fuzzyFilter = NewFuzzyFilter(s, threshold)
-			}
-			f = &orFilter{
-				substringFilter: substringFilter,
-				fuzzyFilter:     fuzzyFilter,
-			}
-		}
-		filters = append(filters, f)
+		filters = append(filters, newSearchTermFilter(s, fuzzThreshold, fuzzAlg))
 	}
 	var combined storage.Filter
 	if len(filters) == 1 {
@@ -664,18 +768,64 @@ func buildSearchFilter(searches []string, fuzzThreshold int, fuzzAlg string, cas
 	} else {
 		combined = newOrSearchesFilter(filters...)
 	}
+	return wrapSearchFilter(combined, fuzzThreshold, fuzzAlg, caseSensitive)
+}
+
+// buildSearchExprFilter compiles a search_expr expression. Positive terms use
+// the same filter as a search[] term. Negated terms use a literal substring
+// match, because a fuzzy match would also exclude values that do not contain
+// the term. Compile ignores the score of a negated term, so the negated filter
+// does not compute one. The case folding and memoization rules of
+// buildSearchFilter apply.
+func buildSearchExprFilter(expr searchexpr.Expr, fuzzThreshold int, fuzzAlg string, caseSensitive bool) (storage.Filter, error) {
+	filter, err := searchexpr.Compile(expr, func(term string, negated bool) (storage.Filter, error) {
+		if !caseSensitive {
+			term = strings.ToLower(term)
+		}
+		if negated {
+			return &containsFilter{query: term}, nil
+		}
+		return newSearchTermFilter(term, fuzzThreshold, fuzzAlg), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return wrapSearchFilter(filter, fuzzThreshold, fuzzAlg, caseSensitive), nil
+}
+
+// newSearchTermFilter returns the filter for one search term. The term must
+// already be lowercased for a case-insensitive search.
+func newSearchTermFilter(term string, fuzzThreshold int, fuzzAlg string) storage.Filter {
+	threshold := float64(fuzzThreshold) / 100.0
+	if fuzzAlg == "subsequence" {
+		return NewSubsequenceFilter(term, threshold)
+	}
+	// Jaro-Winkler: substring OR Jaro-Winkler fuzzy.
+	var fuzzyFilter *FuzzyFilter
+	if fuzzThreshold > 0 {
+		fuzzyFilter = NewFuzzyFilter(term, threshold)
+	}
+	return &orFilter{
+		substringFilter: NewSubstringFilter(term),
+		fuzzyFilter:     fuzzyFilter,
+	}
+}
+
+// wrapSearchFilter adds the case folding and memoization wrappers that
+// buildSearchFilter documents.
+func wrapSearchFilter(filter storage.Filter, fuzzThreshold int, fuzzAlg string, caseSensitive bool) storage.Filter {
 	if !caseSensitive {
-		combined = newCaseFoldingFilter(combined)
+		filter = newCaseFoldingFilter(filter)
 	}
 	if filterChainHasExpensiveScoring(fuzzThreshold, fuzzAlg) {
-		combined = newMemoizingFilter(combined)
+		filter = newMemoizingFilter(filter)
 	}
-	return combined
+	return filter
 }
 
 // filterChainHasExpensiveScoring reports whether the search filter chain built
-// by buildSearchFilter will exercise a non-trivial scoring path that justifies
-// memoization across blocks.
+// by buildSearchFilter or buildSearchExprFilter will exercise a non-trivial
+// scoring path that justifies memoization across blocks.
 func filterChainHasExpensiveScoring(fuzzThreshold int, fuzzAlg string) bool {
 	if fuzzAlg == "subsequence" {
 		return true
@@ -727,6 +877,18 @@ func (api *API) newSearchRequest(w http.ResponseWriter, r *http.Request, endpoin
 		return nil
 	}
 
+	var filter storage.Filter
+	if sp.searchExpr != nil {
+		var err error
+		filter, err = buildSearchExprFilter(sp.searchExpr, sp.fuzzThreshold, sp.fuzzAlg, sp.caseSensitive)
+		if err != nil {
+			api.respondError(w, &apiError{errorBadData, fmt.Errorf("invalid search_expr: %w", err)}, nil)
+			return nil
+		}
+	} else {
+		filter = buildSearchFilter(sp.searches, sp.fuzzThreshold, sp.fuzzAlg, sp.caseSensitive)
+	}
+
 	q, err := api.Queryable.Querier(timestamp.FromTime(sp.start), timestamp.FromTime(sp.end))
 	if err != nil {
 		api.respondPreStreamSearchError(w, err)
@@ -736,12 +898,12 @@ func (api *API) newSearchRequest(w http.ResponseWriter, r *http.Request, endpoin
 	searcher, ok := q.(storage.Searcher)
 	if !ok {
 		_ = q.Close()
-		api.respondError(w, &apiError{errorInternal, errors.New("search not supported by storage")}, nil)
+		api.respondError(w, &apiError{errorUnavailable, errors.New("search not supported by storage")}, nil)
 		return nil
 	}
 
 	hints := &storage.SearchHints{
-		Filter: buildSearchFilter(sp.searches, sp.fuzzThreshold, sp.fuzzAlg, sp.caseSensitive),
+		Filter: filter,
 		Limit:  searchHintsLimit(sp.limit), // Fetch one extra to detect has_more (with saturation guard).
 	}
 	hints.OrderBy = sortOrdering(sp.sortBy, sp.sortDir)
@@ -770,7 +932,7 @@ func (api *API) searchMetricNames(w http.ResponseWriter, r *http.Request) {
 	// cost. The streamer drives toResult from a single goroutine, so the
 	// captured flag does not need a lock.
 	var (
-		metaMap     map[string]scrape.MetricMetadata
+		metaMap     map[string][]scrape.MetricMetadata
 		metaMapDone bool
 	)
 
@@ -786,7 +948,7 @@ func (api *API) searchMetricNames(w http.ResponseWriter, r *http.Request) {
 				metaMap = api.buildMetricMetadataMap(ctx)
 				metaMapDone = true
 			}
-			if md, ok := metaMap[sr.Value]; ok {
+			if md, ok := metadataForMetric(metaMap, sr.Value); ok {
 				result.Type = string(md.Type)
 				result.Help = md.Help
 				result.Unit = md.Unit
